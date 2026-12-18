@@ -309,6 +309,53 @@ class FireBattleRepository(private val dao: FireBattleDao) {
         return Result.success(reward)
     }
 
+    suspend fun claimLuckyCoinSpin(): Result<Int> {
+        val current = dao.getProfileOnce() ?: return Result.failure(IllegalStateException("Profile missing"))
+        val today = currentEpochDay()
+        if (current.lastSpinEpochDay == today) {
+            return Result.failure(IllegalStateException("Today's Lucky Coin Chest already opened"))
+        }
+        val pool = listOf(75, 100, 125, 150, 200, 300, 500)
+        val reward = pool.random()
+        dao.updateProfile(
+            current.copy(
+                coins = current.coins + reward,
+                totalCoinsEarned = current.totalCoinsEarned + reward,
+                lastSpinEpochDay = today
+            )
+        )
+        dao.insertTransaction(
+            CoinTransactionEntity(
+                title = "Lucky Coin Chest Bonus",
+                amount = reward,
+                isEarn = true
+            )
+        )
+        return Result.success(reward)
+    }
+
+    suspend fun claimLowBalanceCoinRefill(): Result<Int> {
+        val current = dao.getProfileOnce() ?: return Result.failure(IllegalStateException("Profile missing"))
+        if (current.coins >= 25) {
+            return Result.failure(IllegalStateException("Refill unlocks when balance is below 25 Coins"))
+        }
+        val refill = 100
+        dao.updateProfile(
+            current.copy(
+                coins = current.coins + refill,
+                totalCoinsEarned = current.totalCoinsEarned + refill
+            )
+        )
+        dao.insertTransaction(
+            CoinTransactionEntity(
+                title = "Free Arena Coin Refill",
+                amount = refill,
+                isEarn = true
+            )
+        )
+        return Result.success(refill)
+    }
+
     suspend fun claimReferralBonus(inviteCode: String): Result<Int> {
         val cleaned = inviteCode.trim().uppercase()
         if (cleaned.length < 4) {

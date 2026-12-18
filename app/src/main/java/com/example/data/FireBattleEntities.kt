@@ -20,6 +20,7 @@ data class PlayerProfile(
     val totalKills: Int = 0,
     val dailyStreak: Int = 0,
     val lastCheckInEpochDay: Long = -1L,
+    val lastSpinEpochDay: Long = -1L,
     val equippedSkinId: String = "skin_ember",
     val blasterLevel: Int = 1,
     val shieldLevel: Int = 1,

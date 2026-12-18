@@ -81,6 +81,7 @@ fun BattleHubScreen(
     onOpenMatchesByStatus: (String) -> Unit,
     onOpenCategory: (EsportCategory) -> Unit,
     onViewAllMatches: () -> Unit,
+    onOpenWallet: () -> Unit,
     onOpenAdmin: () -> Unit,
     onMarkNotificationsRead: () -> Unit,
     modifier: Modifier = Modifier
@@ -204,15 +205,16 @@ fun BattleHubScreen(
                             }
                         }
 
-                        // Cream Coin Balance Pill
+                        // Cream Coin Balance Pill (clickable to open Coin Wallet)
                         Surface(
+                            onClick = onOpenWallet,
                             shape = RoundedCornerShape(24.dp),
                             color = CoinPillCream,
                             border = BorderStroke(1.5.dp, FireCoinGold),
                             modifier = Modifier.testTag("coin_balance_pill")
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Surface(

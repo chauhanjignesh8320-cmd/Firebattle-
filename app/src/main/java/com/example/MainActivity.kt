@@ -333,6 +333,13 @@ fun FireBattleApp(
                             onViewAllMatches = {
                                 navController.navigate("matches?status=ALL&category=ALL_MATCHES")
                             },
+                            onOpenWallet = {
+                                navController.navigate(ROUTE_WALLET) {
+                                    popUpTo(ROUTE_HOME) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
                             onOpenAdmin = {
                                 pinInput = ""
                                 pinError = false
@@ -345,6 +352,18 @@ fun FireBattleApp(
                         WalletScreen(
                             uiState = uiState,
                             onClaimDaily = viewModel::claimDailyCheckIn,
+                            onClaimCoinChest = viewModel::claimLuckyCoinSpin,
+                            onClaimLowBalanceRefill = viewModel::claimLowBalanceCoinRefill,
+                            onOpenMatches = {
+                                navController.navigate("matches?status=ALL&category=ALL_MATCHES")
+                            },
+                            onOpenArmory = {
+                                navController.navigate(ROUTE_PROFILE) {
+                                    popUpTo(ROUTE_HOME) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
                             onOpenAdmin = {
                                 pinInput = ""
                                 pinError = false

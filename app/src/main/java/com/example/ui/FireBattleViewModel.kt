@@ -37,6 +37,7 @@ data class FireBattleUiState(
     val matchRecords: List<MatchRecordEntity> = emptyList(),
     val selectedMode: ArenaMode = ArenaMode.SKIRMISH,
     val canClaimDaily: Boolean = true,
+    val canOpenCoinChest: Boolean = true,
     val nextDailyReward: Int = 100
 ) {
     val unreadNotificationsCount: Int
@@ -124,6 +125,7 @@ class FireBattleViewModel(application: Application) : AndroidViewModel(applicati
             matchRecords = records,
             selectedMode = mode,
             canClaimDaily = canClaim,
+            canOpenCoinChest = profile.lastSpinEpochDay != today,
             nextDailyReward = repository.dailyRewardForStreak(previewStreak)
         )
     }.stateIn(
@@ -150,6 +152,30 @@ class FireBattleViewModel(application: Application) : AndroidViewModel(applicati
                 }
                 .onFailure { err ->
                     _snackbarEvents.emit(err.message ?: "Already claimed today")
+                }
+        }
+    }
+
+    fun claimLuckyCoinSpin() {
+        viewModelScope.launch {
+            repository.claimLuckyCoinSpin()
+                .onSuccess { reward ->
+                    _snackbarEvents.emit("Lucky Coin Chest opened! +$reward FireCoins")
+                }
+                .onFailure { err ->
+                    _snackbarEvents.emit(err.message ?: "Chest already opened today")
+                }
+        }
+    }
+
+    fun claimLowBalanceCoinRefill() {
+        viewModelScope.launch {
+            repository.claimLowBalanceCoinRefill()
+                .onSuccess { reward ->
+                    _snackbarEvents.emit("+$reward Free FireCoins added to wallet!")
+                }
+                .onFailure { err ->
+                    _snackbarEvents.emit(err.message ?: "Coin refill not needed yet")
                 }
         }
     }
