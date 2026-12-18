@@ -127,16 +127,16 @@ interface FireBattleDao {
         notifications: List<AppNotificationEntity>,
         skins: List<ArmoryItemEntity>,
         missions: List<BattleMissionEntity>,
-        welcomeTx: CoinTransactionEntity
+        welcomeTx: CoinTransactionEntity?
     ) {
         if (getProfileOnce() == null) {
             upsertProfile(profile)
-            upsertModeConfigs(modeConfigs)
-            insertEsportMatches(matches)
-            insertNotifications(notifications)
-            insertArmoryItems(skins)
-            insertMissions(missions)
-            insertTransaction(welcomeTx)
+            if (modeConfigs.isNotEmpty()) upsertModeConfigs(modeConfigs)
+            if (matches.isNotEmpty()) insertEsportMatches(matches)
+            if (notifications.isNotEmpty()) insertNotifications(notifications)
+            if (skins.isNotEmpty()) insertArmoryItems(skins)
+            if (missions.isNotEmpty()) insertMissions(missions)
+            if (welcomeTx != null) insertTransaction(welcomeTx)
         }
     }
 }

@@ -95,7 +95,7 @@ fun HistoryScreen(
                             )
                             Text("No Battles Played Yet", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                             Text(
-                                "Pick any mode on the Home screen and play a match to record stats and FireCoins!",
+                                "Pick any mode on the Home screen and play a match to record stats and Coins!",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = TextSecondary
                             )
@@ -150,7 +150,7 @@ fun HistoryScreen(
                                 }
                             }
                             Text(
-                                text = "+${record.coinsEarned} FC",
+                                text = "+${record.coinsEarned} Coins",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = FireCoinGold
                             )

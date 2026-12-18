@@ -122,7 +122,7 @@ fun MatchesLobbyScreen(
                                 text = if (uiState.profile.gameUid.isNotBlank()) {
                                     "Joining as UID: ${uiState.profile.gameUid} (${uiState.profile.callsign})"
                                 } else {
-                                    "Join with virtual FireCoins & play arena"
+                                    "Join with Coins & play"
                                 },
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = if (uiState.profile.gameUid.isNotBlank()) FireCoinGold else TextSecondary
@@ -176,12 +176,12 @@ fun MatchesLobbyScreen(
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Text(
-                                text = "No scheduled matches in this filter",
+                                text = "No matches added yet",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = TextPrimary
                             )
                             Text(
-                                text = "Jump directly into a solo FireBattle Arena match or ask Admin to schedule a new lobby!",
+                                text = "Admin can add matches from the Admin Panel anytime.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = TextSecondary
                             )
@@ -271,11 +271,11 @@ private fun EsportMatchCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                MatchMetricBox("Prize Pool", "${match.prizePoolCoins} FC", FireCoinGold, Modifier.weight(1f))
-                MatchMetricBox("Per KO", "+${match.perKillCoins} FC", EmeraldSafe, Modifier.weight(1f))
+                MatchMetricBox("Prize Pool", "${match.prizePoolCoins} Coins", FireCoinGold, Modifier.weight(1f))
+                MatchMetricBox("Per KO", "+${match.perKillCoins} Coins", EmeraldSafe, Modifier.weight(1f))
                 MatchMetricBox(
                     "Entry Fee",
-                    if (match.entryFeeCoins == 0) "FREE" else "${match.entryFeeCoins} FC",
+                    if (match.entryFeeCoins == 0) "FREE" else "${match.entryFeeCoins} Coins",
                     CyanPulse,
                     Modifier.weight(1f)
                 )
@@ -323,10 +323,10 @@ private fun EsportMatchCard(
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = when {
-                            match.isJoined -> "PLAY ARENA MATCH NOW"
+                            match.isJoined -> "PLAY MATCH NOW"
                             match.entryFeeCoins == 0 -> "JOIN FREE & PLAY"
-                            canAfford -> "JOIN (${match.entryFeeCoins} FC) & PLAY"
-                            else -> "NEED ${match.entryFeeCoins} FC"
+                            canAfford -> "JOIN (${match.entryFeeCoins} Coins) & PLAY"
+                            else -> "NEED ${match.entryFeeCoins} Coins"
                         },
                         style = MaterialTheme.typography.labelLarge
                     )

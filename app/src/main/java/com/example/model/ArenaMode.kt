@@ -24,7 +24,7 @@ enum class ArenaMode(
         entryFee = 50,
         coinMultiplier = 2.5f,
         totalWaves = 4,
-        subtitle = "50 FC Entry • 2.5x Coin Drops • Pyro Boss Wave",
+        subtitle = "50 Coins Entry • 2.5x Coin Drops • Pyro Boss Wave",
         badgeText = "2.5x COINS"
     ),
     SURVIVAL_RUSH(
@@ -33,7 +33,7 @@ enum class ArenaMode(
         entryFee = 100,
         coinMultiplier = 4.0f,
         totalWaves = 5,
-        subtitle = "100 FC Entry • 4x Coin Drops • Intense Firestorm",
+        subtitle = "100 Coins Entry • 4x Coin Drops • Intense Firestorm",
         badgeText = "4x COINS"
     );
 

@@ -186,11 +186,7 @@ fun FireBattleApp(
     var pinInput by remember { mutableStateOf("") }
     var pinError by remember { mutableStateOf(false) }
 
-    val claimableCount = remember(uiState.canClaimDaily, uiState.missions) {
-        val daily = if (uiState.canClaimDaily) 1 else 0
-        val readyMissions = uiState.missions.count { !it.claimed && it.currentProgress >= it.targetCount }
-        daily + readyMissions
-    }
+    val claimableCount = 0
 
     LaunchedEffect(Unit) {
         viewModel.snackbarEvents.collect { message ->
@@ -349,34 +345,11 @@ fun FireBattleApp(
                         )
                     }
                     composable(ROUTE_WALLET) {
-                        WalletScreen(
-                            uiState = uiState,
-                            onClaimDaily = viewModel::claimDailyCheckIn,
-                            onClaimCoinChest = viewModel::claimLuckyCoinSpin,
-                            onClaimLowBalanceRefill = viewModel::claimLowBalanceCoinRefill,
-                            onOpenMatches = {
-                                navController.navigate("matches?status=ALL&category=ALL_MATCHES")
-                            },
-                            onOpenArmory = {
-                                navController.navigate(ROUTE_PROFILE) {
-                                    popUpTo(ROUTE_HOME) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
-                            onOpenAdmin = {
-                                pinInput = ""
-                                pinError = false
-                                showAdminPinDialog = true
-                            }
-                        )
+                        WalletScreen(uiState = uiState)
                     }
                     composable(ROUTE_REFER) {
                         ReferScreen(
                             uiState = uiState,
-                            onClaimDaily = viewModel::claimDailyCheckIn,
-                            onClaimMission = viewModel::claimMission,
-                            onRefreshMissions = viewModel::refreshMissions,
                             onRedeemReferral = viewModel::claimReferralBonus
                         )
                     }
@@ -386,9 +359,6 @@ fun FireBattleApp(
                     composable(ROUTE_PROFILE) {
                         ProfileScreen(
                             uiState = uiState,
-                            upgradeCostProvider = viewModel::gearUpgradeCost,
-                            onUpgradeGear = viewModel::upgradeGear,
-                            onUnlockOrEquipSkin = viewModel::unlockOrEquipSkin,
                             onUpdateIdentity = viewModel::updatePlayerIdentity,
                             onLogout = viewModel::logoutAccount,
                             onOpenAdmin = {
@@ -436,9 +406,6 @@ fun FireBattleApp(
                             onAdjustCoins = viewModel::adminAdjustCoins,
                             onCreateMatch = viewModel::adminCreateEsportMatch,
                             onDeleteMatch = viewModel::adminDeleteEsportMatch,
-                            onSaveModeConfig = viewModel::adminUpdateModeConfig,
-                            onCreateMission = viewModel::adminCreateMission,
-                            onDeleteMission = viewModel::adminDeleteMission,
                             onUpdatePin = viewModel::adminUpdatePin,
                             onResetEconomy = viewModel::adminResetEconomy
                         )

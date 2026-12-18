@@ -30,7 +30,6 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.RestartAlt
-import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -56,7 +55,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.example.data.ArenaModeConfigEntity
 import com.example.model.EsportCategory
 import com.example.ui.FireBattleUiState
 import com.example.ui.theme.CyanPulse
@@ -78,29 +76,21 @@ fun AdminPanelScreen(
     onAdjustCoins: (amount: Int, isGrant: Boolean, reason: String) -> Unit,
     onCreateMatch: (categoryId: String, title: String, mapName: String, entryFee: Int, prizePool: Int, status: String) -> Unit,
     onDeleteMatch: (Long) -> Unit,
-    onSaveModeConfig: (modeId: String, entryFee: Int, multiplier: Float, waves: Int) -> Unit,
-    onCreateMission: (title: String, targetCount: Int, rewardCoins: Int, missionType: String) -> Unit,
-    onDeleteMission: (String) -> Unit,
     onUpdatePin: (String) -> Unit,
     onResetEconomy: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onBack)
 
-    var coinAmountInput by remember { mutableStateOf("500") }
-    var coinReasonInput by remember { mutableStateOf("Tournament Prize") }
+    var coinAmountInput by remember { mutableStateOf("100") }
+    var coinReasonInput by remember { mutableStateOf("Admin Bonus") }
 
     var matchTitle by remember { mutableStateOf("") }
     var matchMap by remember { mutableStateOf("Volcanic Ridge") }
-    var matchEntry by remember { mutableStateOf("30") }
+    var matchEntry by remember { mutableStateOf("50") }
     var matchPrize by remember { mutableStateOf("500") }
     var matchCategory by remember { mutableStateOf(EsportCategory.CLASH_SQUAD.id) }
     var matchStatus by remember { mutableStateOf("UPCOMING") }
-
-    var missionTitle by remember { mutableStateOf("") }
-    var missionTarget by remember { mutableStateOf("5") }
-    var missionReward by remember { mutableStateOf("250") }
-    var missionType by remember { mutableStateOf("KILLS") }
 
     var newPinInput by remember { mutableStateOf("") }
     var showResetConfirm by remember { mutableStateOf(false) }
@@ -144,13 +134,13 @@ fun AdminPanelScreen(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "Admin Control Panel",
+                                    text = "Admin Panel",
                                     style = MaterialTheme.typography.headlineMedium,
                                     color = TextPrimary
                                 )
                             }
                             Text(
-                                text = "Manage coins, eSport matches, modes & missions",
+                                text = "Manage coins & matches",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = TextSecondary
                             )
@@ -173,7 +163,7 @@ fun AdminPanelScreen(
                 }
             }
 
-            // 1. Coin Economy Manager
+            // 1. Coin Control
             item {
                 Card(
                     shape = MaterialTheme.shapes.large,
@@ -241,7 +231,7 @@ fun AdminPanelScreen(
                             ) {
                                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Grant Coins")
+                                Text("Add Coins")
                             }
                             Button(
                                 onClick = {
@@ -263,7 +253,7 @@ fun AdminPanelScreen(
                 }
             }
 
-            // 2. Publish New eSport Match
+            // 2. Create Match
             item {
                 Card(
                     shape = MaterialTheme.shapes.large,
@@ -275,11 +265,11 @@ fun AdminPanelScreen(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text("Create eSport Match", style = MaterialTheme.typography.titleLarge, color = FlameOrange)
+                        Text("Create Match", style = MaterialTheme.typography.titleLarge, color = FlameOrange)
                         OutlinedTextField(
                             value = matchTitle,
                             onValueChange = { if (it.length <= 30) matchTitle = it },
-                            label = { Text("Match Title (e.g. Sunday Cup #12)") },
+                            label = { Text("Match Title") },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -326,7 +316,7 @@ fun AdminPanelScreen(
                             OutlinedTextField(
                                 value = matchEntry,
                                 onValueChange = { matchEntry = it.filter { c -> c.isDigit() }.take(4) },
-                                label = { Text("Entry FC") },
+                                label = { Text("Entry Coins") },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 singleLine = true,
                                 modifier = Modifier.weight(0.9f)
@@ -334,7 +324,7 @@ fun AdminPanelScreen(
                             OutlinedTextField(
                                 value = matchPrize,
                                 onValueChange = { matchPrize = it.filter { c -> c.isDigit() }.take(5) },
-                                label = { Text("Prize FC") },
+                                label = { Text("Prize Coins") },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 singleLine = true,
                                 modifier = Modifier.weight(0.9f)
@@ -360,13 +350,12 @@ fun AdminPanelScreen(
                         ) {
                             Icon(Icons.Default.Add, contentDescription = null)
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Publish Match to Home")
+                            Text("Publish Match")
                         }
                     }
                 }
             }
 
-            // Active eSport Matches List
             items(uiState.esportMatches, key = { "admin_match_${it.id}" }) { match ->
                 Surface(
                     shape = MaterialTheme.shapes.medium,
@@ -383,7 +372,7 @@ fun AdminPanelScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(match.title, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                             Text(
-                                "${match.status} • ${match.categoryId.replace('_', ' ')} • Prize ${match.prizePoolCoins} FC",
+                                "${match.status} • ${match.categoryId.replace('_', ' ')} • Prize ${match.prizePoolCoins} Coins",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = TextSecondary
                             )
@@ -395,130 +384,7 @@ fun AdminPanelScreen(
                 }
             }
 
-            // 3. Arena Mode Configurator
-            item {
-                Text("Arena Mode Rules", style = MaterialTheme.typography.titleLarge, color = TextPrimary)
-            }
-
-            items(uiState.modeConfigs, key = { it.modeId }) { config ->
-                ModeConfigEditorCard(
-                    config = config,
-                    onSave = { fee, mult, waves ->
-                        onSaveModeConfig(config.modeId, fee, mult, waves)
-                    }
-                )
-            }
-
-            // 4. Custom Mission Creator
-            item {
-                Card(
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(containerColor = ObsidianCard),
-                    border = BorderStroke(1.dp, ObsidianOutline),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Text("Create Battle Mission", style = MaterialTheme.typography.titleLarge, color = TextPrimary)
-                        OutlinedTextField(
-                            value = missionTitle,
-                            onValueChange = { if (it.length <= 28) missionTitle = it },
-                            label = { Text("Mission Title (e.g. Weekend Blitz)") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf("KILLS", "COINS", "WAVE", "MATCHES").forEach { type ->
-                                FilterChip(
-                                    selected = missionType == type,
-                                    onClick = { missionType = type },
-                                    label = { Text(type, style = MaterialTheme.typography.labelSmall) },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = FlameOrange,
-                                        selectedLabelColor = ObsidianBg
-                                    )
-                                )
-                            }
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            OutlinedTextField(
-                                value = missionTarget,
-                                onValueChange = { missionTarget = it.filter { c -> c.isDigit() }.take(4) },
-                                label = { Text("Target") },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                singleLine = true,
-                                modifier = Modifier.weight(1f)
-                            )
-                            OutlinedTextField(
-                                value = missionReward,
-                                onValueChange = { missionReward = it.filter { c -> c.isDigit() }.take(5) },
-                                label = { Text("Reward FC") },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                singleLine = true,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                        Button(
-                            onClick = {
-                                onCreateMission(
-                                    missionTitle,
-                                    missionTarget.toIntOrNull() ?: 5,
-                                    missionReward.toIntOrNull() ?: 150,
-                                    missionType
-                                )
-                                missionTitle = ""
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = FlameOrange, contentColor = ObsidianBg),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp)
-                                .testTag("admin_add_mission_button")
-                        ) {
-                            Icon(Icons.Default.Add, contentDescription = null)
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Publish Mission")
-                        }
-                    }
-                }
-            }
-
-            items(uiState.missions, key = { "admin_${it.id}" }) { mission ->
-                Surface(
-                    shape = MaterialTheme.shapes.medium,
-                    color = ObsidianElevated,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(mission.title, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-                            Text(
-                                "${mission.missionType} • Target ${mission.targetCount} • +${mission.rewardCoins} FC",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = TextSecondary
-                            )
-                        }
-                        IconButton(
-                            onClick = { onDeleteMission(mission.id) },
-                            modifier = Modifier.testTag("admin_delete_${mission.id}")
-                        ) {
-                            Icon(Icons.Default.Delete, contentDescription = "Delete mission", tint = EmberRed)
-                        }
-                    }
-                }
-            }
-
-            // 5. Security PIN & Reset
+            // 3. Admin PIN & Reset
             item {
                 Card(
                     shape = MaterialTheme.shapes.large,
@@ -567,7 +433,7 @@ fun AdminPanelScreen(
                         ) {
                             Icon(Icons.Default.RestartAlt, contentDescription = null)
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Reset All Local Progress & Coins")
+                            Text("Clear All Data")
                         }
                     }
                 }
@@ -581,10 +447,10 @@ fun AdminPanelScreen(
         AlertDialog(
             onDismissRequest = { showResetConfirm = false },
             containerColor = ObsidianCard,
-            title = { Text("Reset Economy Data?", color = TextPrimary) },
+            title = { Text("Clear All App Data?", color = TextPrimary) },
             text = {
                 Text(
-                    "This clears match history, coin ledger, unlocked skins, and resets balance to 350 FC.",
+                    "This clears all matches, history, coin ledger, and resets coins to 0.",
                     color = TextSecondary
                 )
             },
@@ -596,7 +462,7 @@ fun AdminPanelScreen(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = EmberRed)
                 ) {
-                    Text("Reset")
+                    Text("Clear")
                 }
             },
             dismissButton = {
@@ -605,75 +471,5 @@ fun AdminPanelScreen(
                 }
             }
         )
-    }
-}
-
-@Composable
-private fun ModeConfigEditorCard(
-    config: ArenaModeConfigEntity,
-    onSave: (entryFee: Int, multiplier: Float, waves: Int) -> Unit
-) {
-    var feeText by remember(config.entryFee) { mutableStateOf(config.entryFee.toString()) }
-    var multText by remember(config.coinMultiplier) { mutableStateOf(config.coinMultiplier.toString()) }
-    var wavesText by remember(config.totalWaves) { mutableStateOf(config.totalWaves.toString()) }
-
-    Card(
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = ObsidianCard),
-        border = BorderStroke(1.dp, ObsidianOutline),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Text(config.title, style = MaterialTheme.typography.titleMedium, color = FlameOrange)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedTextField(
-                    value = feeText,
-                    onValueChange = { feeText = it.filter { c -> c.isDigit() }.take(4) },
-                    label = { Text("Entry FC") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    modifier = Modifier.weight(1f)
-                )
-                OutlinedTextField(
-                    value = multText,
-                    onValueChange = { multText = it.filter { c -> c.isDigit() || c == '.' }.take(4) },
-                    label = { Text("Mult x") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    modifier = Modifier.weight(1f)
-                )
-                OutlinedTextField(
-                    value = wavesText,
-                    onValueChange = { wavesText = it.filter { c -> c.isDigit() }.take(2) },
-                    label = { Text("Waves") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-            Button(
-                onClick = {
-                    onSave(
-                        feeText.toIntOrNull() ?: config.entryFee,
-                        multText.toFloatOrNull() ?: config.coinMultiplier,
-                        wavesText.toIntOrNull() ?: config.totalWaves
-                    )
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = ObsidianElevated, contentColor = CyanPulse),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-            ) {
-                Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("Save ${config.title}")
-            }
-        }
     }
 }

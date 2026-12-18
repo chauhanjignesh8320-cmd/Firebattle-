@@ -1,9 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -26,15 +23,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.Badge
-import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.Upgrade
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -43,7 +36,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -58,9 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
@@ -70,14 +60,12 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.R
-import com.example.data.GearType
 import com.example.ui.FireBattleUiState
 import com.example.ui.theme.CyanPulse
 import com.example.ui.theme.EmberRed
 import com.example.ui.theme.EmeraldSafe
 import com.example.ui.theme.FireCoinGold
 import com.example.ui.theme.FlameOrange
-import com.example.ui.theme.MoltenAmber
 import com.example.ui.theme.ObsidianBg
 import com.example.ui.theme.ObsidianCard
 import com.example.ui.theme.ObsidianElevated
@@ -89,9 +77,6 @@ import com.example.ui.theme.TextSecondary
 @Composable
 fun ProfileScreen(
     uiState: FireBattleUiState,
-    upgradeCostProvider: (Int) -> Int,
-    onUpgradeGear: (GearType) -> Unit,
-    onUnlockOrEquipSkin: (String) -> Unit,
     onUpdateIdentity: (callsign: String, gmail: String, gameUid: String) -> Unit,
     onLogout: () -> Unit,
     onOpenAdmin: () -> Unit,
@@ -112,7 +97,6 @@ fun ProfileScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Player Profile Header
             item {
                 Card(
                     shape = MaterialTheme.shapes.large,
@@ -122,7 +106,7 @@ fun ProfileScreen(
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -131,7 +115,7 @@ fun ProfileScreen(
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                                 Image(
-                                    painter = painterResource(id = R.drawable.img_arena_badge_1797585342773),
+                                    painter = painterResource(id = R.drawable.ic_firebattle_crest_1797585341279),
                                     contentDescription = stringResource(R.string.cd_arena_badge),
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier
@@ -149,7 +133,7 @@ fun ProfileScreen(
                                             Icon(Icons.Default.Edit, contentDescription = "Edit account", tint = TextSecondary, modifier = Modifier.size(18.dp))
                                         }
                                     }
-                                    Text("Lv.${profile.rankLevel} • ${profile.rankTitle}", style = MaterialTheme.typography.labelMedium, color = MoltenAmber)
+                                    Text("Player Account", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
                                 }
                             }
                             Surface(
@@ -176,7 +160,7 @@ fun ProfileScreen(
                         ) {
                             Column(
                                 modifier = Modifier.padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -219,16 +203,6 @@ fun ProfileScreen(
                             }
                         }
 
-                        LinearProgressIndicator(
-                            progress = { ((profile.xp % 250) / 250f).coerceIn(0.05f, 1f) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(6.dp)
-                                .clip(RoundedCornerShape(4.dp)),
-                            color = FlameOrange,
-                            trackColor = ObsidianElevated
-                        )
-
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -263,165 +237,28 @@ fun ProfileScreen(
             }
 
             item {
-                Text("Armory Tech Upgrades", style = MaterialTheme.typography.titleLarge, color = TextPrimary)
-            }
-
-            items(GearType.entries) { gear ->
-                val currentLevel = when (gear) {
-                    GearType.BLASTER -> profile.blasterLevel
-                    GearType.SHIELD -> profile.shieldLevel
-                    GearType.MAGNET -> profile.magnetLevel
-                }
-                val isMax = currentLevel >= gear.maxLevel
-                val cost = upgradeCostProvider(currentLevel)
-                val canAfford = profile.coins >= cost
-                val icon = when (gear) {
-                    GearType.BLASTER -> Icons.Default.Bolt
-                    GearType.SHIELD -> Icons.Default.Shield
-                    GearType.MAGNET -> Icons.Default.MonetizationOn
-                }
-                val accent = when (gear) {
-                    GearType.BLASTER -> FlameOrange
-                    GearType.SHIELD -> EmeraldSafe
-                    GearType.MAGNET -> FireCoinGold
-                }
-
                 Card(
-                    shape = MaterialTheme.shapes.medium,
+                    shape = MaterialTheme.shapes.large,
                     colors = CardDefaults.cardColors(containerColor = ObsidianCard),
                     border = BorderStroke(1.dp, ObsidianOutline),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(22.dp))
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("${gear.title} • Lv.$currentLevel/${gear.maxLevel}", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-                                Text(gear.description, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
-                            }
-                        }
-
+                        Text("Match Stats", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            for (lv in 1..gear.maxLevel) {
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(6.dp)
-                                        .clip(RoundedCornerShape(4.dp))
-                                        .background(if (lv <= currentLevel) accent else ObsidianElevated)
-                                )
-                            }
-                        }
-
-                        Button(
-                            onClick = { onUpgradeGear(gear) },
-                            enabled = !isMax && canAfford,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = accent,
-                                contentColor = ObsidianBg,
-                                disabledContainerColor = ObsidianElevated,
-                                disabledContentColor = TextMuted
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp)
-                        ) {
-                            Icon(Icons.Default.Upgrade, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = when {
-                                    isMax -> "MAX LEVEL"
-                                    canAfford -> "UPGRADE LV.${currentLevel + 1} • $cost FC"
-                                    else -> "NEED $cost FC"
-                                }
-                            )
+                            ProfileStatBox("Matches", "${profile.matchesPlayed}", TextPrimary, Modifier.weight(1f))
+                            ProfileStatBox("Wins", "${profile.wins}", EmeraldSafe, Modifier.weight(1f))
+                            ProfileStatBox("Kills", "${profile.totalKills}", FlameOrange, Modifier.weight(1f))
                         }
                     }
                 }
             }
-
-            item {
-                Text("Striker Armor Skins", style = MaterialTheme.typography.titleLarge, color = TextPrimary)
-            }
-
-            items(uiState.skins, key = { it.id }) { skin ->
-                val isEquipped = profile.equippedSkinId == skin.id
-                val canAfford = profile.coins >= skin.cost
-                val primary = Color(skin.primaryColorHex)
-                val accent = Color(skin.accentColorHex)
-
-                Card(
-                    shape = MaterialTheme.shapes.medium,
-                    colors = CardDefaults.cardColors(containerColor = if (isEquipped) ObsidianElevated else ObsidianCard),
-                    border = BorderStroke(1.dp, if (isEquipped) primary else ObsidianOutline),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = ObsidianBg,
-                            modifier = Modifier.size(56.dp)
-                        ) {
-                            Canvas(modifier = Modifier.fillMaxSize()) {
-                                val cx = size.width / 2f
-                                val cy = size.height / 2f
-                                val r = size.minDimension * 0.30f
-                                drawCircle(color = primary.copy(alpha = 0.25f), radius = r * 1.4f, center = Offset(cx, cy))
-                                val ship = Path().apply {
-                                    moveTo(cx + r * 1.2f, cy)
-                                    lineTo(cx - r * 0.9f, cy - r * 0.85f)
-                                    lineTo(cx - r * 0.4f, cy)
-                                    lineTo(cx - r * 0.9f, cy + r * 0.85f)
-                                    close()
-                                }
-                                drawPath(ship, color = primary)
-                                drawCircle(color = accent, radius = r * 0.34f, center = Offset(cx, cy))
-                            }
-                        }
-
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(skin.name, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-                            Text(skin.bonusLabel, style = MaterialTheme.typography.labelSmall, color = CyanPulse)
-                        }
-
-                        if (isEquipped) {
-                            FilledTonalButton(onClick = {}, enabled = false, modifier = Modifier.height(48.dp)) {
-                                Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Equipped")
-                            }
-                        } else if (skin.unlocked) {
-                            FilledTonalButton(onClick = { onUnlockOrEquipSkin(skin.id) }, modifier = Modifier.height(48.dp)) {
-                                Text("Equip")
-                            }
-                        } else {
-                            Button(
-                                onClick = { onUnlockOrEquipSkin(skin.id) },
-                                enabled = canAfford,
-                                colors = ButtonDefaults.buttonColors(containerColor = FireCoinGold, contentColor = ObsidianBg),
-                                modifier = Modifier.height(48.dp)
-                            ) {
-                                Text("${skin.cost} FC")
-                            }
-                        }
-                    }
-                }
-            }
-
-            item { Spacer(modifier = Modifier.height(8.dp)) }
         }
     }
 
@@ -481,5 +318,27 @@ fun ProfileScreen(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun ProfileStatBox(
+    label: String,
+    value: String,
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = ObsidianElevated,
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier.padding(vertical = 12.dp, horizontal = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(value, style = MaterialTheme.typography.titleLarge, color = color)
+            Text(label, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+        }
     }
 }

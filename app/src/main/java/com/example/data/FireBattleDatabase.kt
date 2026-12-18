@@ -16,7 +16,7 @@ import androidx.room.RoomDatabase
         BattleMissionEntity::class,
         MatchRecordEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 abstract class FireBattleDatabase : RoomDatabase() {

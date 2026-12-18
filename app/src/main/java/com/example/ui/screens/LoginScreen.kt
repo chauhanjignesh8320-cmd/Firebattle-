@@ -384,7 +384,7 @@ fun LoginScreen(
             Spacer(modifier = Modifier.height(6.dp))
 
             Text(
-                text = "Your Gmail & Game UID are used for match lobby registration and virtual FireCoins rewards.",
+                text = "Your Gmail & Game UID are used for match registration and Coin rewards.",
                 style = MaterialTheme.typography.bodySmall,
                 color = TextSecondary.copy(alpha = 0.75f),
                 textAlign = TextAlign.Center,

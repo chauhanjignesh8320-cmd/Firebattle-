@@ -540,7 +540,7 @@ fun ArenaScreen(
                         color = FlameBright
                     )
                     Text(
-                        text = if (simState.wave == simState.totalWaves) "FINAL INFERNO ASSAULT!" else "Collect FireCoins & stay inside the ring",
+                        text = if (simState.wave == simState.totalWaves) "FINAL INFERNO ASSAULT!" else "Collect Coins & stay inside the ring",
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextSecondary
                     )
@@ -688,12 +688,12 @@ fun ArenaScreen(
                             ) {
                                 SummaryStatRow("Waves Cleared", "${matchSummary.wavesCleared}/${matchSummary.totalWaves}")
                                 SummaryStatRow("Bots Defeated", "${matchSummary.kills}")
-                                SummaryStatRow("Arena Coins Picked", "+${matchSummary.arenaCoins} FC", FireCoinGold)
-                                SummaryStatRow("Wave & Clear Bonus", "+${matchSummary.bonusCoins} FC", MoltenAmber)
+                                SummaryStatRow("Arena Coins Picked", "+${matchSummary.arenaCoins} Coins", FireCoinGold)
+                                SummaryStatRow("Wave & Clear Bonus", "+${matchSummary.bonusCoins} Coins", MoltenAmber)
                                 Spacer(modifier = Modifier.height(4.dp))
                                 SummaryStatRow(
                                     "Total Credited",
-                                    "+${matchSummary.totalCoinsEarned} FireCoins",
+                                    "+${matchSummary.totalCoinsEarned} Coins",
                                     FireCoinGold,
                                     bold = true
                                 )

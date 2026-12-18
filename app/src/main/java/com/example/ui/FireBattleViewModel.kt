@@ -148,7 +148,7 @@ class FireBattleViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch {
             repository.claimDailyCheckIn()
                 .onSuccess { reward ->
-                    _snackbarEvents.emit("Claimed +$reward FireCoins daily bonus!")
+                    _snackbarEvents.emit("Claimed +$reward Coins daily bonus!")
                 }
                 .onFailure { err ->
                     _snackbarEvents.emit(err.message ?: "Already claimed today")
@@ -160,7 +160,7 @@ class FireBattleViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch {
             repository.claimLuckyCoinSpin()
                 .onSuccess { reward ->
-                    _snackbarEvents.emit("Lucky Coin Chest opened! +$reward FireCoins")
+                    _snackbarEvents.emit("Coin Chest opened! +$reward Coins")
                 }
                 .onFailure { err ->
                     _snackbarEvents.emit(err.message ?: "Chest already opened today")
@@ -172,7 +172,7 @@ class FireBattleViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch {
             repository.claimLowBalanceCoinRefill()
                 .onSuccess { reward ->
-                    _snackbarEvents.emit("+$reward Free FireCoins added to wallet!")
+                    _snackbarEvents.emit("+$reward Free Coins added to wallet!")
                 }
                 .onFailure { err ->
                     _snackbarEvents.emit(err.message ?: "Coin refill not needed yet")
@@ -184,7 +184,7 @@ class FireBattleViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch {
             repository.claimReferralBonus(code)
                 .onSuccess { reward ->
-                    _snackbarEvents.emit("Invite code redeemed! +$reward FireCoins")
+                    _snackbarEvents.emit("Invite code redeemed! +$reward Coins")
                 }
                 .onFailure { err ->
                     _snackbarEvents.emit(err.message ?: "Unable to redeem code")
@@ -215,7 +215,7 @@ class FireBattleViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch {
             repository.claimMission(missionId)
                 .onSuccess { reward ->
-                    _snackbarEvents.emit("Mission complete! +$reward FireCoins credited")
+                    _snackbarEvents.emit("Mission complete! +$reward Coins credited")
                 }
                 .onFailure { err ->
                     _snackbarEvents.emit(err.message ?: "Unable to claim mission")
@@ -227,7 +227,7 @@ class FireBattleViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch {
             repository.refreshMissionSet()
                 .onSuccess {
-                    _snackbarEvents.emit("New FireBattle missions deployed!")
+                    _snackbarEvents.emit("New missions deployed!")
                 }
                 .onFailure { err ->
                     _snackbarEvents.emit(err.message ?: "Complete active missions first")
@@ -239,7 +239,7 @@ class FireBattleViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch {
             repository.unlockOrEquipSkin(skinId)
                 .onSuccess { msg -> _snackbarEvents.emit(msg) }
-                .onFailure { err -> _snackbarEvents.emit(err.message ?: "Not enough FireCoins") }
+                .onFailure { err -> _snackbarEvents.emit(err.message ?: "Not enough Coins") }
         }
     }
 
@@ -352,8 +352,8 @@ class FireBattleViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch {
             repository.adminAdjustCoins(amount, isGrant, reason)
                 .onSuccess { newBal ->
-                    val verb = if (isGrant) "Granted" else "Deducted"
-                    _snackbarEvents.emit("$verb $amount FC • New balance: $newBal FC")
+                    val verb = if (isGrant) "Added" else "Deducted"
+                    _snackbarEvents.emit("$verb $amount Coins • Balance: $newBal Coins")
                 }
                 .onFailure { err ->
                     _snackbarEvents.emit(err.message ?: "Coin adjustment failed")

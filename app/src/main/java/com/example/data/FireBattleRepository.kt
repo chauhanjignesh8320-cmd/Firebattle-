@@ -38,76 +38,22 @@ class FireBattleRepository(private val dao: FireBattleDao) {
                 totalWaves = mode.totalWaves
             )
         }
-        val defaultMatches = buildStarterEsportMatches()
-        val defaultNotifications = listOf(
-            AppNotificationEntity(
-                title = "Season 1 Coin Arena Live!",
-                message = "Welcome to FireBattle! Join Free or Coin matches and claim +100 FC daily check-in.",
-                isRead = false
-            ),
-            AppNotificationEntity(
-                title = "New Clash Squad Lobby",
-                message = "Clash Squad #104 is open with a 450 FireCoins virtual prize pool.",
-                isRead = false
-            ),
-            AppNotificationEntity(
-                title = "Play Store Virtual Economy",
-                message = "All FireCoins are virtual arcade coins for in-app upgrades & skins.",
-                isRead = false
-            )
-        )
+        val defaultMatches = emptyList<EsportMatchEntity>()
+        val defaultNotifications = emptyList<AppNotificationEntity>()
         val defaultSkins = listOf(
             ArmoryItemEntity(
                 id = "skin_ember",
                 name = "Ember Knight",
-                description = "Standard issue molten-plated arena striker.",
+                description = "Standard arena striker.",
                 cost = 0,
                 unlocked = true,
                 primaryColorHex = 0xFFFF5722,
                 accentColorHex = 0xFFFFB300,
-                bonusLabel = "Balanced Core",
+                bonusLabel = "Standard",
                 sortOrder = 0
-            ),
-            ArmoryItemEntity(
-                id = "skin_solar",
-                name = "Solar Valkyrie",
-                description = "Radiant gold plating tuned for agile movement.",
-                cost = 300,
-                unlocked = false,
-                primaryColorHex = 0xFFFFB300,
-                accentColorHex = 0xFFFF3D57,
-                bonusLabel = "+12% Move Speed",
-                sortOrder = 1
-            ),
-            ArmoryItemEntity(
-                id = "skin_cyber",
-                name = "Cyber Phoenix",
-                description = "Overclocked cyan plasma conduit with rapid cooling.",
-                cost = 600,
-                unlocked = false,
-                primaryColorHex = 0xFF00E5FF,
-                accentColorHex = 0xFFFF7A2F,
-                bonusLabel = "+18% Fire Rate",
-                sortOrder = 2
-            ),
-            ArmoryItemEntity(
-                id = "skin_inferno",
-                name = "Inferno Sovereign",
-                description = "Apex twin-flare armor forged in volcanic cores.",
-                cost = 1200,
-                unlocked = false,
-                primaryColorHex = 0xFFFF3D57,
-                accentColorHex = 0xFFFFD54F,
-                bonusLabel = "+30 HP & Twin Bolt",
-                sortOrder = 3
             )
         )
-        val defaultMissions = buildMissionSet(tier = 1)
-        val welcomeTx = CoinTransactionEntity(
-            title = "Welcome FireBattle Bonus",
-            amount = 350,
-            isEarn = true
-        )
+        val defaultMissions = emptyList<BattleMissionEntity>()
         dao.seedInitialData(
             defaultProfile,
             defaultModes,
@@ -115,7 +61,7 @@ class FireBattleRepository(private val dao: FireBattleDao) {
             defaultNotifications,
             defaultSkins,
             defaultMissions,
-            welcomeTx
+            null
         )
     }
 
@@ -241,8 +187,8 @@ class FireBattleRepository(private val dao: FireBattleDao) {
             ),
             BattleMissionEntity(
                 id = "m_coins",
-                title = "Coin Harvester",
-                subtitle = "Collect ${60 * scale} FireCoins during battles",
+                title = "Coin Collector",
+                subtitle = "Collect ${60 * scale} Coins during battles",
                 targetCount = 60 * scale,
                 currentProgress = 0,
                 rewardCoins = 150 * scale,
@@ -283,7 +229,7 @@ class FireBattleRepository(private val dao: FireBattleDao) {
         val current = dao.getProfileOnce() ?: return Result.failure(IllegalStateException("Profile missing"))
         val today = currentEpochDay()
         if (current.lastCheckInEpochDay == today) {
-            return Result.failure(IllegalStateException("Today's FireCoins already claimed"))
+            return Result.failure(IllegalStateException("Today's Coins already claimed"))
         }
         val nextStreak = if (current.lastCheckInEpochDay == today - 1) {
             (current.dailyStreak % 7) + 1
@@ -391,7 +337,7 @@ class FireBattleRepository(private val dao: FireBattleDao) {
         }
         val profile = dao.getProfileOnce() ?: return Result.failure(IllegalStateException("Profile missing"))
         if (profile.coins < match.entryFeeCoins) {
-            return Result.failure(IllegalStateException("Need ${match.entryFeeCoins} FC to join ${match.title}"))
+            return Result.failure(IllegalStateException("Need ${match.entryFeeCoins} Coins to join ${match.title}"))
         }
         if (match.entryFeeCoins > 0) {
             dao.updateProfile(profile.copy(coins = profile.coins - match.entryFeeCoins))
@@ -462,7 +408,7 @@ class FireBattleRepository(private val dao: FireBattleDao) {
             totalWaves = mode.totalWaves
         )
         if (!waiveFee && profile.coins < config.entryFee) {
-            return Result.failure(IllegalStateException("Need ${config.entryFee} FireCoins to enter ${config.title}"))
+            return Result.failure(IllegalStateException("Need ${config.entryFee} Coins to enter ${config.title}"))
         }
         if (!waiveFee && config.entryFee > 0) {
             dao.updateProfile(profile.copy(coins = profile.coins - config.entryFee))
@@ -552,7 +498,7 @@ class FireBattleRepository(private val dao: FireBattleDao) {
             return Result.success("${skin.name} equipped")
         }
         if (profile.coins < skin.cost) {
-            return Result.failure(IllegalStateException("Need ${skin.cost} FireCoins to unlock ${skin.name}"))
+            return Result.failure(IllegalStateException("Need ${skin.cost} Coins to unlock ${skin.name}"))
         }
         dao.updateArmoryItem(skin.copy(unlocked = true))
         dao.updateProfile(
@@ -585,7 +531,7 @@ class FireBattleRepository(private val dao: FireBattleDao) {
         }
         val cost = gearUpgradeCost(currentLevel)
         if (profile.coins < cost) {
-            return Result.failure(IllegalStateException("Need $cost FireCoins for Lv.${currentLevel + 1}"))
+            return Result.failure(IllegalStateException("Need $cost Coins for Lv.${currentLevel + 1}"))
         }
         val nextLevel = currentLevel + 1
         val updated = when (gearType) {
@@ -784,7 +730,7 @@ class FireBattleRepository(private val dao: FireBattleDao) {
             listOf(
                 AppNotificationEntity(
                     title = "New Match: $cleanTitle",
-                    message = "Entry ${if (entryFee == 0) "Free" else "$entryFee FC"} • Prize Pool $prizePool FC",
+                    message = "Entry ${if (entryFee == 0) "Free" else "$entryFee Coins"} • Prize Pool $prizePool Coins",
                     isRead = false
                 )
             )
@@ -827,7 +773,7 @@ class FireBattleRepository(private val dao: FireBattleDao) {
         val reward = rewardCoins.coerceIn(10, 10000)
         val subtitle = when (missionType) {
             "KILLS" -> "Defeat $target enemy bots in the arena"
-            "COINS" -> "Collect $target FireCoins in battles"
+            "COINS" -> "Collect $target Coins in battles"
             "WAVE" -> "Clear at least Wave $target in one match"
             else -> "Complete $target FireBattle matches"
         }
