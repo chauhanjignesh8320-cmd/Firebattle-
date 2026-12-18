@@ -94,6 +94,8 @@ import kotlin.math.sin
 @Composable
 fun ArenaScreen(
     mode: ArenaMode,
+    coinMultiplier: Float,
+    totalWaves: Int,
     profile: PlayerProfile,
     equippedSkin: ArmoryItemEntity?,
     matchSummary: MatchSummary?,
@@ -101,8 +103,8 @@ fun ArenaScreen(
     onPlayAgain: () -> Unit,
     onExitArena: () -> Unit
 ) {
-    var engine by remember(mode, profile.equippedSkinId, profile.blasterLevel, profile.shieldLevel, profile.magnetLevel) {
-        mutableStateOf(FireBattleArenaEngine(mode, profile, equippedSkin))
+    var engine by remember(mode, coinMultiplier, totalWaves, profile.equippedSkinId, profile.blasterLevel, profile.shieldLevel, profile.magnetLevel) {
+        mutableStateOf(FireBattleArenaEngine(mode, profile, equippedSkin, coinMultiplier, totalWaves))
     }
     var simState by remember { mutableStateOf(engine.state) }
     var isPaused by remember { mutableStateOf(false) }
@@ -684,7 +686,7 @@ fun ArenaScreen(
                                 modifier = Modifier.padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                SummaryStatRow("Waves Cleared", "${matchSummary.wavesCleared}/${matchSummary.mode.totalWaves}")
+                                SummaryStatRow("Waves Cleared", "${matchSummary.wavesCleared}/${matchSummary.totalWaves}")
                                 SummaryStatRow("Bots Defeated", "${matchSummary.kills}")
                                 SummaryStatRow("Arena Coins Picked", "+${matchSummary.arenaCoins} FC", FireCoinGold)
                                 SummaryStatRow("Wave & Clear Bonus", "+${matchSummary.bonusCoins} FC", MoltenAmber)

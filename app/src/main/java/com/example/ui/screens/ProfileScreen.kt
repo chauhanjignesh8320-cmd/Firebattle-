@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,37 +19,54 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Upgrade
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.data.GearType
 import com.example.ui.FireBattleUiState
 import com.example.ui.theme.CyanPulse
 import com.example.ui.theme.EmeraldSafe
 import com.example.ui.theme.FireCoinGold
 import com.example.ui.theme.FlameOrange
+import com.example.ui.theme.MoltenAmber
 import com.example.ui.theme.ObsidianBg
 import com.example.ui.theme.ObsidianCard
 import com.example.ui.theme.ObsidianElevated
@@ -58,14 +76,17 @@ import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 
 @Composable
-fun ArmoryScreen(
+fun ProfileScreen(
     uiState: FireBattleUiState,
     upgradeCostProvider: (Int) -> Int,
     onUpgradeGear: (GearType) -> Unit,
     onUnlockOrEquipSkin: (String) -> Unit,
+    onUpdateCallsign: (String) -> Unit,
+    onOpenAdmin: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val profile = uiState.profile
+    var showRenameDialog by remember { mutableStateOf(false) }
 
     Box(
         modifier = modifier.fillMaxSize(),
@@ -78,56 +99,89 @@ fun ArmoryScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            // Player Profile Header
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                Card(
+                    shape = MaterialTheme.shapes.large,
+                    colors = CardDefaults.cardColors(containerColor = ObsidianCard),
+                    border = BorderStroke(1.dp, FlameOrange.copy(alpha = 0.5f)),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column {
-                        Text(
-                            text = "FireBattle Armory",
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = TextPrimary
-                        )
-                        Text(
-                            text = "Upgrade gear & unlock skins with FireCoins",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = TextSecondary
-                        )
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = ObsidianCard,
-                        border = BorderStroke(1.dp, FireCoinGold.copy(alpha = 0.6f))
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.MonetizationOn,
-                                contentDescription = null,
-                                tint = FireCoinGold,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "${profile.coins}",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = FireCoinGold
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.img_arena_badge_1797585342773),
+                                    contentDescription = stringResource(R.string.cd_arena_badge),
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .size(56.dp)
+                                        .clip(CircleShape)
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(profile.callsign, style = MaterialTheme.typography.titleLarge, color = TextPrimary)
+                                        IconButton(
+                                            onClick = { showRenameDialog = true },
+                                            modifier = Modifier.testTag("edit_callsign_button")
+                                        ) {
+                                            Icon(Icons.Default.Edit, contentDescription = "Edit callsign", tint = TextSecondary, modifier = Modifier.size(18.dp))
+                                        }
+                                    }
+                                    Text("Lv.${profile.rankLevel} • ${profile.rankTitle}", style = MaterialTheme.typography.labelMedium, color = MoltenAmber)
+                                }
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = ObsidianElevated,
+                                border = BorderStroke(1.dp, FireCoinGold.copy(alpha = 0.6f))
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(Icons.Default.MonetizationOn, contentDescription = null, tint = FireCoinGold, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("${profile.coins}", style = MaterialTheme.typography.labelLarge, color = FireCoinGold)
+                                }
+                            }
+                        }
+
+                        LinearProgressIndicator(
+                            progress = { ((profile.xp % 250) / 250f).coerceIn(0.05f, 1f) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(4.dp)),
+                            color = FlameOrange,
+                            trackColor = ObsidianElevated
+                        )
+
+                        FilledTonalButton(
+                            onClick = onOpenAdmin,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("profile_open_admin_button")
+                        ) {
+                            Icon(Icons.Default.AdminPanelSettings, contentDescription = null)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Admin Control Panel (PIN Protected)")
                         }
                     }
                 }
             }
 
             item {
-                Text(
-                    text = "Combat Tech Upgrades",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = TextPrimary
-                )
+                Text("Armory Tech Upgrades", style = MaterialTheme.typography.titleLarge, color = TextPrimary)
             }
 
             items(GearType.entries) { gear ->
@@ -157,44 +211,18 @@ fun ArmoryScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = accent.copy(alpha = 0.16f),
-                                    modifier = Modifier.size(44.dp)
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(icon, contentDescription = null, tint = accent)
-                                    }
-                                }
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column {
-                                    Text(
-                                        text = "${gear.title} • Lv.$currentLevel/${gear.maxLevel}",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = TextPrimary
-                                    )
-                                    Text(
-                                        text = gear.description,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = TextSecondary
-                                    )
-                                }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(22.dp))
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("${gear.title} • Lv.$currentLevel/${gear.maxLevel}", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                                Text(gear.description, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
                             }
                         }
 
-                        // Level segments
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -222,17 +250,15 @@ fun ArmoryScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(48.dp)
-                                .testTag("upgrade_${gear.name}")
                         ) {
                             Icon(Icons.Default.Upgrade, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = when {
-                                    isMax -> "MAX LEVEL REACHED"
-                                    canAfford -> "UPGRADE TO LV.${currentLevel + 1} • $cost FC"
-                                    else -> "NEED $cost FC FOR LV.${currentLevel + 1}"
-                                },
-                                style = MaterialTheme.typography.labelLarge
+                                    isMax -> "MAX LEVEL"
+                                    canAfford -> "UPGRADE LV.${currentLevel + 1} • $cost FC"
+                                    else -> "NEED $cost FC"
+                                }
                             )
                         }
                     }
@@ -240,11 +266,7 @@ fun ArmoryScreen(
             }
 
             item {
-                Text(
-                    text = "Striker Armor Skins",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = TextPrimary
-                )
+                Text("Striker Armor Skins", style = MaterialTheme.typography.titleLarge, color = TextPrimary)
             }
 
             items(uiState.skins, key = { it.id }) { skin ->
@@ -255,34 +277,27 @@ fun ArmoryScreen(
 
                 Card(
                     shape = MaterialTheme.shapes.medium,
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (isEquipped) ObsidianElevated else ObsidianCard
-                    ),
-                    border = BorderStroke(
-                        width = if (isEquipped) 1.5.dp else 1.dp,
-                        color = if (isEquipped) primary else ObsidianOutline
-                    ),
+                    colors = CardDefaults.cardColors(containerColor = if (isEquipped) ObsidianElevated else ObsidianCard),
+                    border = BorderStroke(1.dp, if (isEquipped) primary else ObsidianOutline),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp),
+                            .padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        // Live Canvas Striker Preview
                         Surface(
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(12.dp),
                             color = ObsidianBg,
-                            border = BorderStroke(1.dp, primary.copy(alpha = 0.5f)),
-                            modifier = Modifier.size(64.dp)
+                            modifier = Modifier.size(56.dp)
                         ) {
                             Canvas(modifier = Modifier.fillMaxSize()) {
                                 val cx = size.width / 2f
                                 val cy = size.height / 2f
                                 val r = size.minDimension * 0.30f
-                                drawCircle(color = primary.copy(alpha = 0.25f), radius = r * 1.45f, center = Offset(cx, cy))
+                                drawCircle(color = primary.copy(alpha = 0.25f), radius = r * 1.4f, center = Offset(cx, cy))
                                 val ship = Path().apply {
                                     moveTo(cx + r * 1.2f, cy)
                                     lineTo(cx - r * 0.9f, cy - r * 0.85f)
@@ -296,62 +311,26 @@ fun ArmoryScreen(
                         }
 
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = skin.name,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = TextPrimary
-                            )
-                            Text(
-                                text = skin.description,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = TextSecondary
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = CyanPulse.copy(alpha = 0.14f)
-                            ) {
-                                Text(
-                                    text = skin.bonusLabel,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = CyanPulse,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                )
-                            }
+                            Text(skin.name, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                            Text(skin.bonusLabel, style = MaterialTheme.typography.labelSmall, color = CyanPulse)
                         }
 
                         if (isEquipped) {
-                            FilledTonalButton(
-                                onClick = {},
-                                enabled = false,
-                                modifier = Modifier.height(48.dp)
-                            ) {
+                            FilledTonalButton(onClick = {}, enabled = false, modifier = Modifier.height(48.dp)) {
                                 Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text("Equipped")
                             }
                         } else if (skin.unlocked) {
-                            FilledTonalButton(
-                                onClick = { onUnlockOrEquipSkin(skin.id) },
-                                modifier = Modifier
-                                    .height(48.dp)
-                                    .testTag("skin_action_${skin.id}")
-                            ) {
+                            FilledTonalButton(onClick = { onUnlockOrEquipSkin(skin.id) }, modifier = Modifier.height(48.dp)) {
                                 Text("Equip")
                             }
                         } else {
                             Button(
                                 onClick = { onUnlockOrEquipSkin(skin.id) },
                                 enabled = canAfford,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = FireCoinGold,
-                                    contentColor = ObsidianBg,
-                                    disabledContainerColor = ObsidianElevated,
-                                    disabledContentColor = TextMuted
-                                ),
-                                modifier = Modifier
-                                    .height(48.dp)
-                                    .testTag("skin_action_${skin.id}")
+                                colors = ButtonDefaults.buttonColors(containerColor = FireCoinGold, contentColor = ObsidianBg),
+                                modifier = Modifier.height(48.dp)
                             ) {
                                 Text("${skin.cost} FC")
                             }
@@ -362,5 +341,39 @@ fun ArmoryScreen(
 
             item { Spacer(modifier = Modifier.height(8.dp)) }
         }
+    }
+
+    if (showRenameDialog) {
+        var draft by remember(profile.callsign) { mutableStateOf(profile.callsign) }
+        AlertDialog(
+            onDismissRequest = { showRenameDialog = false },
+            containerColor = ObsidianCard,
+            title = { Text("Striker Callsign", color = TextPrimary) },
+            text = {
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { if (it.length <= 16) draft = it },
+                    label = { Text("Callsign (3-16 chars)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onUpdateCallsign(draft)
+                        showRenameDialog = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = FlameOrange, contentColor = ObsidianBg)
+                ) {
+                    Text("Save")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRenameDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 }

@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,8 +23,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.MilitaryTech
-import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -29,14 +32,21 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.ui.FireBattleUiState
@@ -52,13 +62,17 @@ import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 
 @Composable
-fun MissionsScreen(
+fun ReferScreen(
     uiState: FireBattleUiState,
     onClaimDaily: () -> Unit,
     onClaimMission: (String) -> Unit,
     onRefreshMissions: () -> Unit,
+    onRedeemReferral: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    var inviteInput by remember { mutableStateOf("") }
+    var copiedNotice by remember { mutableStateOf(false) }
     val allClaimed = uiState.missions.isNotEmpty() && uiState.missions.all { it.claimed }
 
     Box(
@@ -73,43 +87,96 @@ fun MissionsScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                Column {
+                    Text(
+                        text = "Refer & Earn Coins",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = TextPrimary
+                    )
+                    Text(
+                        text = "Invite friends, claim daily login coins & arena quests",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextSecondary
+                    )
+                }
+            }
+
+            // Referral Code Card
+            item {
+                Card(
+                    shape = MaterialTheme.shapes.large,
+                    colors = CardDefaults.cardColors(containerColor = ObsidianCard),
+                    border = BorderStroke(1.dp, FlameOrange.copy(alpha = 0.55f)),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column {
-                        Text(
-                            text = "Coin Missions",
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = TextPrimary
-                        )
-                        Text(
-                            text = "Complete daily streaks & arena objectives",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = TextSecondary
-                        )
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = ObsidianCard,
-                        border = BorderStroke(1.dp, FireCoinGold.copy(alpha = 0.6f))
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                        Text("Your FireBattle Invite Code", style = MaterialTheme.typography.titleLarge, color = FireCoinGold)
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = ObsidianElevated,
+                            border = BorderStroke(1.dp, ObsidianOutline),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.MonetizationOn,
-                                contentDescription = null,
-                                tint = FireCoinGold,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = uiState.profile.referralCode,
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    color = FireCoinGold
+                                )
+                                IconButton(
+                                    onClick = {
+                                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                        clipboard.setPrimaryClip(ClipData.newPlainText("FireBattle Code", uiState.profile.referralCode))
+                                        copiedNotice = true
+                                    },
+                                    modifier = Modifier.testTag("copy_referral_button")
+                                ) {
+                                    Icon(Icons.Default.ContentCopy, contentDescription = "Copy invite code", tint = TextPrimary)
+                                }
+                            }
+                        }
+                        if (copiedNotice) {
+                            Text("Code copied to clipboard!", style = MaterialTheme.typography.labelSmall, color = EmeraldSafe)
+                        }
+
+                        if (!uiState.profile.referralClaimed) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                OutlinedTextField(
+                                    value = inviteInput,
+                                    onValueChange = { if (it.length <= 12) inviteInput = it.uppercase() },
+                                    label = { Text("Enter Promo / Invite Code") },
+                                    placeholder = { Text("FIRE2026") },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Button(
+                                    onClick = { onRedeemReferral(inviteInput.ifBlank { "FIRE2026" }) },
+                                    colors = ButtonDefaults.buttonColors(containerColor = FlameOrange, contentColor = ObsidianBg),
+                                    modifier = Modifier
+                                        .height(52.dp)
+                                        .testTag("redeem_referral_button")
+                                ) {
+                                    Text("+200 FC")
+                                }
+                            }
+                        } else {
                             Text(
-                                text = "${uiState.profile.coins}",
+                                text = "Welcome Invite Bonus (+200 FC) claimed!",
                                 style = MaterialTheme.typography.labelLarge,
-                                color = FireCoinGold
+                                color = EmeraldSafe
                             )
                         }
                     }
@@ -129,33 +196,18 @@ fun MissionsScreen(
                 ) {
                     Column(
                         modifier = Modifier.padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = Icons.Default.CardGiftcard,
-                                    contentDescription = null,
-                                    tint = FireCoinGold,
-                                    modifier = Modifier.size(26.dp)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.CardGiftcard, contentDescription = null, tint = FireCoinGold, modifier = Modifier.size(26.dp))
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Column {
+                                Text("7-Day Login Vault", style = MaterialTheme.typography.titleLarge, color = TextPrimary)
+                                Text(
+                                    "Current Streak: Day ${uiState.profile.dailyStreak}/7",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = TextSecondary
                                 )
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Column {
-                                    Text(
-                                        text = "7-Day Login Vault",
-                                        style = MaterialTheme.typography.titleLarge,
-                                        color = TextPrimary
-                                    )
-                                    Text(
-                                        text = "Current Streak: Day ${uiState.profile.dailyStreak}/7",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = TextSecondary
-                                    )
-                                }
                             }
                         }
 
@@ -188,17 +240,8 @@ fun MissionsScreen(
                                         modifier = Modifier.padding(vertical = 8.dp, horizontal = 2.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally
                                     ) {
-                                        Text(
-                                            text = "D$day",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = if (isCurrentTarget) FireCoinGold else TextSecondary
-                                        )
-                                        Spacer(modifier = Modifier.height(2.dp))
-                                        Text(
-                                            text = "$reward",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = if (isCompleted) EmeraldSafe else FireCoinGold
-                                        )
+                                        Text("D$day", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                                        Text("$reward", style = MaterialTheme.typography.labelMedium, color = FireCoinGold)
                                     }
                                 }
                             }
@@ -219,34 +262,23 @@ fun MissionsScreen(
                                 .testTag("claim_daily_button")
                         ) {
                             Text(
-                                text = if (uiState.canClaimDaily) {
-                                    "CLAIM +${uiState.nextDailyReward} FIRECOINS"
-                                } else {
-                                    "TODAY'S CHECK-IN CLAIMED"
-                                },
-                                style = MaterialTheme.typography.labelLarge
+                                text = if (uiState.canClaimDaily) "CLAIM +${uiState.nextDailyReward} FIRECOINS" else "TODAY'S CHECK-IN CLAIMED"
                             )
                         }
                     }
                 }
             }
 
+            // Missions Header
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "Active Arena Quests",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = TextPrimary
-                    )
+                    Text("Arena Coin Quests", style = MaterialTheme.typography.titleLarge, color = TextPrimary)
                     if (allClaimed) {
-                        FilledTonalButton(
-                            onClick = onRefreshMissions,
-                            modifier = Modifier.testTag("refresh_missions_button")
-                        ) {
+                        FilledTonalButton(onClick = onRefreshMissions) {
                             Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("New Quests")
@@ -261,14 +293,7 @@ fun MissionsScreen(
                 Card(
                     shape = MaterialTheme.shapes.medium,
                     colors = CardDefaults.cardColors(containerColor = ObsidianCard),
-                    border = BorderStroke(
-                        1.dp,
-                        when {
-                            isReady -> FireCoinGold
-                            mission.claimed -> EmeraldSafe.copy(alpha = 0.4f)
-                            else -> ObsidianOutline
-                        }
-                    ),
+                    border = BorderStroke(1.dp, if (isReady) FireCoinGold else ObsidianOutline),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -280,75 +305,45 @@ fun MissionsScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.weight(1f)
-                            ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                                 Icon(
                                     imageVector = if (mission.claimed) Icons.Default.CheckCircle else Icons.Default.MilitaryTech,
                                     contentDescription = null,
-                                    tint = if (mission.claimed) EmeraldSafe else FlameOrange,
-                                    modifier = Modifier.size(24.dp)
+                                    tint = if (mission.claimed) EmeraldSafe else FlameOrange
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Column {
-                                    Text(
-                                        text = mission.title,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = TextPrimary
-                                    )
-                                    Text(
-                                        text = mission.subtitle,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = TextSecondary
-                                    )
+                                    Text(mission.title, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                                    Text(mission.subtitle, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
                                 }
                             }
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = FireCoinGold.copy(alpha = 0.14f)
-                            ) {
-                                Text(
-                                    text = "+${mission.rewardCoins} FC",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = FireCoinGold,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                )
-                            }
+                            Text("+${mission.rewardCoins} FC", style = MaterialTheme.typography.labelLarge, color = FireCoinGold)
                         }
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             LinearProgressIndicator(
                                 progress = { progress },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(8.dp)
+                                    .height(7.dp)
                                     .clip(RoundedCornerShape(6.dp)),
                                 color = if (mission.claimed) EmeraldSafe else FlameOrange,
                                 trackColor = ObsidianElevated
                             )
-                            Text(
-                                text = "${mission.currentProgress}/${mission.targetCount}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = TextSecondary
-                            )
+                            Text("${mission.currentProgress}/${mission.targetCount}", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
                         }
 
                         if (isReady) {
                             Button(
                                 onClick = { onClaimMission(mission.id) },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = FireCoinGold,
-                                    contentColor = ObsidianBg
-                                ),
+                                colors = ButtonDefaults.buttonColors(containerColor = FireCoinGold, contentColor = ObsidianBg),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(48.dp)
-                                    .testTag("claim_mission_${mission.id}")
                             ) {
                                 Text("CLAIM +${mission.rewardCoins} FIRECOINS")
                             }

@@ -33,7 +33,7 @@ enum class ArenaMode(
         entryFee = 100,
         coinMultiplier = 4.0f,
         totalWaves = 5,
-        subtitle = "100 FC Entry • 4.0x Coin Drops • Intense Firestorm",
+        subtitle = "100 FC Entry • 4x Coin Drops • Intense Firestorm",
         badgeText = "4x COINS"
     );
 
@@ -41,4 +41,20 @@ enum class ArenaMode(
         fun fromId(id: String?): ArenaMode =
             entries.firstOrNull { it.id == id } ?: SKIRMISH
     }
+}
+
+enum class EsportCategory(
+    val id: String,
+    val title: String,
+    val defaultModeId: String
+) {
+    PYRO_ROYALE("PYRO_ROYALE", "PYRO ROYALE", "survival_rush"),
+    SKY_DROP("SKY_DROP", "SKY DROP", "skirmish"),
+    CLASH_SQUAD("CLASH_SQUAD", "CLASH SQUAD", "inferno_blitz"),
+    ONE_V_ONE("ONE_V_ONE", "1 vs 1", "inferno_blitz"),
+    TWO_V_TWO("TWO_V_TWO", "2 vs 2", "inferno_blitz"),
+    FOUR_V_FOUR("FOUR_V_FOUR", "4 vs 4", "survival_rush"),
+    LONE_WOLF("LONE_WOLF", "LONE WOLF", "skirmish"),
+    FULL_MAP("FULL_MAP", "FULL MAP", "survival_rush"),
+    ALL_MATCHES("ALL_MATCHES", "ALL MATCHES", "skirmish")
 }

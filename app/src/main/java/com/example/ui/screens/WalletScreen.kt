@@ -20,25 +20,23 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MonetizationOn
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -54,7 +52,6 @@ import com.example.ui.theme.CyanPulse
 import com.example.ui.theme.EmberRed
 import com.example.ui.theme.EmeraldSafe
 import com.example.ui.theme.FireCoinGold
-import com.example.ui.theme.FlameOrange
 import com.example.ui.theme.ObsidianBg
 import com.example.ui.theme.ObsidianCard
 import com.example.ui.theme.ObsidianElevated
@@ -68,9 +65,10 @@ import java.util.Locale
 @Composable
 fun WalletScreen(
     uiState: FireBattleUiState,
+    onClaimDaily: () -> Unit,
+    onOpenAdmin: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var showMatchHistory by remember { mutableStateOf(false) }
     val profile = uiState.profile
     val dateFormatter = remember { SimpleDateFormat("MMM dd, HH:mm", Locale.getDefault()) }
 
@@ -85,7 +83,6 @@ fun WalletScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Coin Vault Banner Card
             item {
                 Card(
                     shape = MaterialTheme.shapes.extraLarge,
@@ -147,15 +144,31 @@ fun WalletScreen(
                                 .padding(horizontal = 18.dp, vertical = 14.dp),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            VaultStatBox("Lifetime", "${profile.totalCoinsEarned} FC", FireCoinGold, Modifier.weight(1f))
-                            VaultStatBox("Wins", "${profile.wins}/${profile.matchesPlayed}", EmeraldSafe, Modifier.weight(1f))
-                            VaultStatBox("Total KOs", "${profile.totalKills}", CyanPulse, Modifier.weight(1f))
+                            WalletStatBox("Lifetime", "${profile.totalCoinsEarned} FC", FireCoinGold, Modifier.weight(1f))
+                            WalletStatBox("Wins", "${profile.wins}/${profile.matchesPlayed}", EmeraldSafe, Modifier.weight(1f))
+                            WalletStatBox("Total KOs", "${profile.totalKills}", CyanPulse, Modifier.weight(1f))
                         }
                     }
                 }
             }
 
-            // Play Store Virtual Economy Compliance Card
+            if (uiState.canClaimDaily) {
+                item {
+                    Button(
+                        onClick = onClaimDaily,
+                        colors = ButtonDefaults.buttonColors(containerColor = FireCoinGold, contentColor = ObsidianBg),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                            .testTag("wallet_claim_daily_button")
+                    ) {
+                        Icon(Icons.Default.CardGiftcard, contentDescription = null)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("CLAIM DAILY BONUS (+${uiState.nextDailyReward} FC)")
+                    }
+                }
+            }
+
             item {
                 Surface(
                     shape = MaterialTheme.shapes.medium,
@@ -174,7 +187,7 @@ fun WalletScreen(
                             modifier = Modifier.size(20.dp)
                         )
                         Spacer(modifier = Modifier.width(10.dp))
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = stringResource(R.string.virtual_economy_title),
                                 style = MaterialTheme.typography.titleMedium,
@@ -191,156 +204,91 @@ fun WalletScreen(
                 }
             }
 
-            // Filter Chips
             item {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                FilledTonalButton(
+                    onClick = onOpenAdmin,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("wallet_open_admin_button")
                 ) {
-                    FilterChip(
-                        selected = !showMatchHistory,
-                        onClick = { showMatchHistory = false },
-                        label = { Text("Coin Ledger") },
-                        leadingIcon = {
-                            Icon(Icons.Default.MonetizationOn, contentDescription = null, modifier = Modifier.size(18.dp))
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = FlameOrange,
-                            selectedLabelColor = ObsidianBg,
-                            selectedLeadingIconColor = ObsidianBg
-                        ),
-                        modifier = Modifier.testTag("tab_coin_ledger")
-                    )
-                    FilterChip(
-                        selected = showMatchHistory,
-                        onClick = { showMatchHistory = true },
-                        label = { Text("Match History") },
-                        leadingIcon = {
-                            Icon(Icons.Default.History, contentDescription = null, modifier = Modifier.size(18.dp))
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = FlameOrange,
-                            selectedLabelColor = ObsidianBg,
-                            selectedLeadingIconColor = ObsidianBg
-                        ),
-                        modifier = Modifier.testTag("tab_match_history")
-                    )
+                    Icon(Icons.Default.AdminPanelSettings, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Open Admin Control Panel")
                 }
             }
 
-            if (!showMatchHistory) {
-                if (uiState.transactions.isEmpty()) {
-                    item {
-                        EmptyVaultPlaceholder("No FireCoin activity yet. Enter an arena match!")
-                    }
-                } else {
-                    items(uiState.transactions, key = { it.id }) { tx ->
-                        Card(
-                            shape = MaterialTheme.shapes.medium,
-                            colors = CardDefaults.cardColors(containerColor = ObsidianCard),
-                            border = BorderStroke(1.dp, ObsidianOutline),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Surface(
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = if (tx.isEarn) EmeraldSafe.copy(alpha = 0.16f) else EmberRed.copy(alpha = 0.16f),
-                                        modifier = Modifier.size(38.dp)
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Icon(
-                                                imageVector = if (tx.isEarn) Icons.Default.ArrowDownward else Icons.Default.ArrowUpward,
-                                                contentDescription = null,
-                                                tint = if (tx.isEarn) EmeraldSafe else EmberRed,
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                        }
-                                    }
-                                    Spacer(modifier = Modifier.width(12.dp))
-                                    Column {
-                                        Text(
-                                            text = tx.title,
-                                            style = MaterialTheme.typography.titleMedium,
-                                            color = TextPrimary
-                                        )
-                                        Text(
-                                            text = dateFormatter.format(Date(tx.timestamp)),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = TextSecondary
-                                        )
-                                    }
-                                }
-                                Text(
-                                    text = "${if (tx.isEarn) "+" else "-"}${tx.amount} FC",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = if (tx.isEarn) FireCoinGold else EmberRed
-                                )
-                            }
-                        }
+            item {
+                Text(
+                    text = "Coin Ledger",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = TextPrimary
+                )
+            }
+
+            if (uiState.transactions.isEmpty()) {
+                item {
+                    Surface(
+                        shape = MaterialTheme.shapes.medium,
+                        color = ObsidianCard,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "No FireCoin activity yet. Join a match from Home!",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = TextSecondary,
+                            modifier = Modifier.padding(20.dp)
+                        )
                     }
                 }
             } else {
-                if (uiState.matchRecords.isEmpty()) {
-                    item {
-                        EmptyVaultPlaceholder("No battles recorded yet. Tap Deploy on the Battle tab!")
-                    }
-                } else {
-                    items(uiState.matchRecords, key = { it.id }) { record ->
-                        Card(
-                            shape = MaterialTheme.shapes.medium,
-                            colors = CardDefaults.cardColors(containerColor = ObsidianCard),
-                            border = BorderStroke(
-                                1.dp,
-                                if (record.victory) EmeraldSafe.copy(alpha = 0.45f) else ObsidianOutline
-                            ),
-                            modifier = Modifier.fillMaxWidth()
+                items(uiState.transactions, key = { it.id }) { tx ->
+                    Card(
+                        shape = MaterialTheme.shapes.medium,
+                        colors = CardDefaults.cardColors(containerColor = ObsidianCard),
+                        border = BorderStroke(1.dp, ObsidianOutline),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(14.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                modifier = Modifier.weight(1f)
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.weight(1f)
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (tx.isEarn) EmeraldSafe.copy(alpha = 0.16f) else EmberRed.copy(alpha = 0.16f),
+                                    modifier = Modifier.size(38.dp)
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.EmojiEvents,
-                                        contentDescription = null,
-                                        tint = if (record.victory) FireCoinGold else TextSecondary,
-                                        modifier = Modifier.size(26.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(12.dp))
-                                    Column {
-                                        Text(
-                                            text = "${record.modeTitle} • ${if (record.victory) "Victory" else "Eliminated"}",
-                                            style = MaterialTheme.typography.titleMedium,
-                                            color = if (record.victory) EmeraldSafe else TextPrimary
-                                        )
-                                        Text(
-                                            text = "Waves: ${record.wavesCleared} • KOs: ${record.kills} • ${record.durationSeconds}s",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = TextSecondary
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = if (tx.isEarn) Icons.Default.ArrowDownward else Icons.Default.ArrowUpward,
+                                            contentDescription = null,
+                                            tint = if (tx.isEarn) EmeraldSafe else EmberRed,
+                                            modifier = Modifier.size(20.dp)
                                         )
                                     }
                                 }
-                                Text(
-                                    text = "+${record.coinsEarned} FC",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = FireCoinGold
-                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column {
+                                    Text(tx.title, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                                    Text(
+                                        dateFormatter.format(Date(tx.timestamp)),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = TextSecondary
+                                    )
+                                }
                             }
+                            Text(
+                                text = "${if (tx.isEarn) "+" else "-"}${tx.amount} FC",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = if (tx.isEarn) FireCoinGold else EmberRed
+                            )
                         }
                     }
                 }
@@ -352,7 +300,7 @@ fun WalletScreen(
 }
 
 @Composable
-private fun VaultStatBox(
+private fun WalletStatBox(
     label: String,
     value: String,
     color: Color,
@@ -370,21 +318,5 @@ private fun VaultStatBox(
             Text(text = value, style = MaterialTheme.typography.titleMedium, color = color)
             Text(text = label, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
         }
-    }
-}
-
-@Composable
-private fun EmptyVaultPlaceholder(message: String) {
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = ObsidianCard,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Text(
-            text = message,
-            style = MaterialTheme.typography.bodyMedium,
-            color = TextSecondary,
-            modifier = Modifier.padding(20.dp)
-        )
     }
 }

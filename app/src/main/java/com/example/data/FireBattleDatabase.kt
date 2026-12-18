@@ -8,12 +8,15 @@ import androidx.room.RoomDatabase
 @Database(
     entities = [
         PlayerProfile::class,
+        ArenaModeConfigEntity::class,
+        EsportMatchEntity::class,
+        AppNotificationEntity::class,
         ArmoryItemEntity::class,
         CoinTransactionEntity::class,
         BattleMissionEntity::class,
         MatchRecordEntity::class
     ],
-    version = 1,
+    version = 3,
     exportSchema = false
 )
 abstract class FireBattleDatabase : RoomDatabase() {
@@ -29,7 +32,10 @@ abstract class FireBattleDatabase : RoomDatabase() {
                     context.applicationContext,
                     FireBattleDatabase::class.java,
                     "firebattle_db"
-                ).build().also { INSTANCE = it }
+                )
+                    .fallbackToDestructiveMigration(dropAllTables = true)
+                    .build()
+                    .also { INSTANCE = it }
             }
         }
     }

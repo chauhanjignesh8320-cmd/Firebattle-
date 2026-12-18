@@ -1,15 +1,15 @@
 <resources>
     <string name="app_name">FireBattle</string>
-    <string name="nav_battle">Battle</string>
-    <string name="nav_missions">Missions</string>
-    <string name="nav_armory">Armory</string>
+    <string name="nav_home">Home</string>
     <string name="nav_wallet">Wallet</string>
+    <string name="nav_refer">Refer</string>
+    <string name="nav_history">History</string>
+    <string name="nav_profile">Profile</string>
     <string name="virtual_economy_title">Play Store Virtual Economy</string>
-    <string name="virtual_economy_notice">FireCoins are virtual in-game arcade coins earned through battles, daily check-ins, and missions. They have no real-world monetary value and cannot be withdrawn or traded.</string>
-    <string name="deploy_to_arena">DEPLOY TO ARENA</string>
+    <string name="virtual_economy_notice">FireCoins are virtual in-game arcade coins earned through matches, daily check-ins, and missions. They have no real-world monetary value and cannot be withdrawn or traded.</string>
     <string name="cd_hero_banner">FireBattle arena hero illustration</string>
     <string name="cd_vault_banner">FireCoins vault illustration</string>
     <string name="cd_arena_badge">FireBattle champion rank emblem</string>
     <string name="cd_coin_icon">FireCoins balance</string>
-    <string name="cd_back_button">Exit arena</string>
+    <string name="cd_notifications">Notifications</string>
 </resources>

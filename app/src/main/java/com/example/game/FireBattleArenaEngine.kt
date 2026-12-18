@@ -100,7 +100,9 @@ data class ArenaSimulationState(
 class FireBattleArenaEngine(
     private val mode: ArenaMode,
     profile: PlayerProfile,
-    equippedSkin: ArmoryItemEntity?
+    equippedSkin: ArmoryItemEntity?,
+    private val coinMultiplier: Float = mode.coinMultiplier,
+    private val totalWaves: Int = mode.totalWaves
 ) {
     private var nextId = 1
     private var fireCooldown = 0f
@@ -120,7 +122,7 @@ class FireBattleArenaEngine(
     var state = ArenaSimulationState(
         playerHp = maxHp,
         playerMaxHp = maxHp,
-        totalWaves = mode.totalWaves,
+        totalWaves = totalWaves,
         primaryColorHex = equippedSkin?.primaryColorHex ?: 0xFFFF5722,
         accentColorHex = equippedSkin?.accentColorHex ?: 0xFFFFB300
     )
@@ -140,7 +142,7 @@ class FireBattleArenaEngine(
             waveBannerTimer = 1.6f,
             safeZoneRadius = targetZone
         )
-        if (waveNum == mode.totalWaves && mode != ArenaMode.SKIRMISH) {
+        if (waveNum == totalWaves && mode != ArenaMode.SKIRMISH) {
             spawnEnemy(EnemyKind.BOSS)
         }
     }
@@ -480,7 +482,7 @@ class FireBattleArenaEngine(
             return
         }
         if (pendingSpawns == 0 && state.enemies.isEmpty()) {
-            if (state.wave < mode.totalWaves) {
+            if (state.wave < totalWaves) {
                 prepareWave(state.wave + 1)
             } else {
                 state = state.copy(isFinished = true, victory = true)
@@ -494,7 +496,7 @@ class FireBattleArenaEngine(
         sparks: MutableList<ArenaSpark>
     ) {
         val coinCluster = if (enemy.kind == EnemyKind.BOSS) 4 else 1
-        val coinVal = ((enemy.kind.coinDrop * mode.coinMultiplier) / coinCluster).toInt().coerceAtLeast(3)
+        val coinVal = ((enemy.kind.coinDrop * coinMultiplier) / coinCluster).toInt().coerceAtLeast(3)
         repeat(coinCluster) {
             drops += ArenaDrop(
                 id = nextId++,

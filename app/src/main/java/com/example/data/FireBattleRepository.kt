@@ -1,6 +1,7 @@
 package com.example.data
 
 import com.example.model.ArenaMode
+import com.example.model.EsportCategory
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filterNotNull
 
@@ -17,6 +18,9 @@ enum class GearType(
 class FireBattleRepository(private val dao: FireBattleDao) {
 
     val profile: Flow<PlayerProfile> = dao.observeProfile().filterNotNull()
+    val modeConfigs: Flow<List<ArenaModeConfigEntity>> = dao.observeModeConfigs()
+    val esportMatches: Flow<List<EsportMatchEntity>> = dao.observeEsportMatches()
+    val notifications: Flow<List<AppNotificationEntity>> = dao.observeNotifications()
     val armoryItems: Flow<List<ArmoryItemEntity>> = dao.observeArmoryItems()
     val transactions: Flow<List<CoinTransactionEntity>> = dao.observeTransactions()
     val missions: Flow<List<BattleMissionEntity>> = dao.observeMissions()
@@ -24,6 +28,33 @@ class FireBattleRepository(private val dao: FireBattleDao) {
 
     suspend fun ensureInitialized() {
         val defaultProfile = PlayerProfile()
+        val defaultModes = ArenaMode.entries.map { mode ->
+            ArenaModeConfigEntity(
+                modeId = mode.id,
+                title = mode.title,
+                entryFee = mode.entryFee,
+                coinMultiplier = mode.coinMultiplier,
+                totalWaves = mode.totalWaves
+            )
+        }
+        val defaultMatches = buildStarterEsportMatches()
+        val defaultNotifications = listOf(
+            AppNotificationEntity(
+                title = "Season 1 Coin Arena Live!",
+                message = "Welcome to FireBattle! Join Free or Coin matches and claim +100 FC daily check-in.",
+                isRead = false
+            ),
+            AppNotificationEntity(
+                title = "New Clash Squad Lobby",
+                message = "Clash Squad #104 is open with a 450 FireCoins virtual prize pool.",
+                isRead = false
+            ),
+            AppNotificationEntity(
+                title = "Play Store Virtual Economy",
+                message = "All FireCoins are virtual arcade coins for in-app upgrades & skins.",
+                isRead = false
+            )
+        )
         val defaultSkins = listOf(
             ArmoryItemEntity(
                 id = "skin_ember",
@@ -72,12 +103,127 @@ class FireBattleRepository(private val dao: FireBattleDao) {
         )
         val defaultMissions = buildMissionSet(tier = 1)
         val welcomeTx = CoinTransactionEntity(
-            title = "Welcome Striker Bonus",
-            amount = 250,
+            title = "Welcome FireBattle Bonus",
+            amount = 350,
             isEarn = true
         )
-        dao.seedInitialData(defaultProfile, defaultSkins, defaultMissions, welcomeTx)
+        dao.seedInitialData(
+            defaultProfile,
+            defaultModes,
+            defaultMatches,
+            defaultNotifications,
+            defaultSkins,
+            defaultMissions,
+            welcomeTx
+        )
     }
+
+    private fun buildStarterEsportMatches(): List<EsportMatchEntity> = listOf(
+        EsportMatchEntity(
+            categoryId = EsportCategory.PYRO_ROYALE.id,
+            title = "Pyro Royale Cup #101",
+            mapName = "Volcanic Ridge",
+            entryFeeCoins = 50,
+            prizePoolCoins = 600,
+            perKillCoins = 15,
+            status = "UPCOMING",
+            joinedPlayers = 14,
+            maxPlayers = 20,
+            isJoined = false,
+            arenaModeId = ArenaMode.SURVIVAL_RUSH.id
+        ),
+        EsportMatchEntity(
+            categoryId = EsportCategory.SKY_DROP.id,
+            title = "Sky Drop Starter #09",
+            mapName = "Obsidian Isle",
+            entryFeeCoins = 0,
+            prizePoolCoins = 150,
+            perKillCoins = 8,
+            status = "ONGOING",
+            joinedPlayers = 18,
+            maxPlayers = 20,
+            isJoined = true,
+            arenaModeId = ArenaMode.SKIRMISH.id
+        ),
+        EsportMatchEntity(
+            categoryId = EsportCategory.CLASH_SQUAD.id,
+            title = "Clash Squad Arena #104",
+            mapName = "Molten Dock",
+            entryFeeCoins = 40,
+            prizePoolCoins = 450,
+            perKillCoins = 12,
+            status = "UPCOMING",
+            joinedPlayers = 6,
+            maxPlayers = 8,
+            isJoined = false,
+            arenaModeId = ArenaMode.INFERNO_BLITZ.id
+        ),
+        EsportMatchEntity(
+            categoryId = EsportCategory.ONE_V_ONE.id,
+            title = "1v1 Fire Duel #22",
+            mapName = "Ember Pit",
+            entryFeeCoins = 25,
+            prizePoolCoins = 220,
+            perKillCoins = 15,
+            status = "ONGOING",
+            joinedPlayers = 1,
+            maxPlayers = 2,
+            isJoined = false,
+            arenaModeId = ArenaMode.INFERNO_BLITZ.id
+        ),
+        EsportMatchEntity(
+            categoryId = EsportCategory.TWO_V_TWO.id,
+            title = "2v2 Neon Duo #15",
+            mapName = "Cyber Core",
+            entryFeeCoins = 50,
+            prizePoolCoins = 400,
+            perKillCoins = 14,
+            status = "UPCOMING",
+            joinedPlayers = 2,
+            maxPlayers = 4,
+            isJoined = false,
+            arenaModeId = ArenaMode.INFERNO_BLITZ.id
+        ),
+        EsportMatchEntity(
+            categoryId = EsportCategory.FOUR_V_FOUR.id,
+            title = "4v4 Squad Siege #07",
+            mapName = "Inferno Gate",
+            entryFeeCoins = 80,
+            prizePoolCoins = 800,
+            perKillCoins = 20,
+            status = "UPCOMING",
+            joinedPlayers = 5,
+            maxPlayers = 8,
+            isJoined = false,
+            arenaModeId = ArenaMode.SURVIVAL_RUSH.id
+        ),
+        EsportMatchEntity(
+            categoryId = EsportCategory.LONE_WOLF.id,
+            title = "Lone Wolf Blitz #31",
+            mapName = "Crimson Valley",
+            entryFeeCoins = 0,
+            prizePoolCoins = 180,
+            perKillCoins = 10,
+            status = "ONGOING",
+            joinedPlayers = 9,
+            maxPlayers = 12,
+            isJoined = false,
+            arenaModeId = ArenaMode.SKIRMISH.id
+        ),
+        EsportMatchEntity(
+            categoryId = EsportCategory.FULL_MAP.id,
+            title = "Full Map Mega Royale #03",
+            mapName = "Solar Ruins",
+            entryFeeCoins = 100,
+            prizePoolCoins = 1200,
+            perKillCoins = 25,
+            status = "COMPLETED",
+            joinedPlayers = 48,
+            maxPlayers = 48,
+            isJoined = true,
+            arenaModeId = ArenaMode.SURVIVAL_RUSH.id
+        )
+    )
 
     private fun buildMissionSet(tier: Int): List<BattleMissionEntity> {
         val scale = tier.coerceAtLeast(1)
@@ -162,6 +308,66 @@ class FireBattleRepository(private val dao: FireBattleDao) {
         return Result.success(reward)
     }
 
+    suspend fun claimReferralBonus(inviteCode: String): Result<Int> {
+        val cleaned = inviteCode.trim().uppercase()
+        if (cleaned.length < 4) {
+            return Result.failure(IllegalArgumentException("Enter a valid invite code (e.g. FIRE2026)"))
+        }
+        val profile = dao.getProfileOnce() ?: return Result.failure(IllegalStateException("Profile missing"))
+        if (profile.referralClaimed) {
+            return Result.failure(IllegalStateException("Welcome referral bonus already claimed"))
+        }
+        val bonus = 200
+        dao.updateProfile(
+            profile.copy(
+                coins = profile.coins + bonus,
+                totalCoinsEarned = profile.totalCoinsEarned + bonus,
+                referralClaimed = true
+            )
+        )
+        dao.insertTransaction(
+            CoinTransactionEntity(
+                title = "Referral Bonus ($cleaned)",
+                amount = bonus,
+                isEarn = true
+            )
+        )
+        return Result.success(bonus)
+    }
+
+    suspend fun joinEsportMatch(matchId: Long): Result<EsportMatchEntity> {
+        val match = dao.getEsportMatch(matchId) ?: return Result.failure(IllegalArgumentException("Match not found"))
+        if (match.isJoined) return Result.success(match)
+        if (match.joinedPlayers >= match.maxPlayers) {
+            return Result.failure(IllegalStateException("Match lobby is full"))
+        }
+        val profile = dao.getProfileOnce() ?: return Result.failure(IllegalStateException("Profile missing"))
+        if (profile.coins < match.entryFeeCoins) {
+            return Result.failure(IllegalStateException("Need ${match.entryFeeCoins} FC to join ${match.title}"))
+        }
+        if (match.entryFeeCoins > 0) {
+            dao.updateProfile(profile.copy(coins = profile.coins - match.entryFeeCoins))
+            dao.insertTransaction(
+                CoinTransactionEntity(
+                    title = "Joined: ${match.title}",
+                    amount = match.entryFeeCoins,
+                    isEarn = false
+                )
+            )
+        }
+        val updated = match.copy(
+            isJoined = true,
+            joinedPlayers = (match.joinedPlayers + 1).coerceAtMost(match.maxPlayers),
+            status = if (match.status == "UPCOMING") "ONGOING" else match.status
+        )
+        dao.upsertEsportMatch(updated)
+        return Result.success(updated)
+    }
+
+    suspend fun markAllNotificationsRead() {
+        dao.markAllNotificationsRead()
+    }
+
     suspend fun claimMission(missionId: String): Result<Int> {
         val missions = dao.getMissionsOnce()
         val target = missions.firstOrNull { it.id == missionId }
@@ -198,22 +404,29 @@ class FireBattleRepository(private val dao: FireBattleDao) {
         return Result.success(Unit)
     }
 
-    suspend fun startArenaMatch(mode: ArenaMode): Result<Unit> {
+    suspend fun startArenaMatch(mode: ArenaMode, waiveFee: Boolean = false): Result<ArenaModeConfigEntity> {
         val profile = dao.getProfileOnce() ?: return Result.failure(IllegalStateException("Profile missing"))
-        if (profile.coins < mode.entryFee) {
-            return Result.failure(IllegalStateException("Need ${mode.entryFee} FireCoins to enter ${mode.title}"))
+        val config = dao.getModeConfig(mode.id) ?: ArenaModeConfigEntity(
+            modeId = mode.id,
+            title = mode.title,
+            entryFee = mode.entryFee,
+            coinMultiplier = mode.coinMultiplier,
+            totalWaves = mode.totalWaves
+        )
+        if (!waiveFee && profile.coins < config.entryFee) {
+            return Result.failure(IllegalStateException("Need ${config.entryFee} FireCoins to enter ${config.title}"))
         }
-        if (mode.entryFee > 0) {
-            dao.updateProfile(profile.copy(coins = profile.coins - mode.entryFee))
+        if (!waiveFee && config.entryFee > 0) {
+            dao.updateProfile(profile.copy(coins = profile.coins - config.entryFee))
             dao.insertTransaction(
                 CoinTransactionEntity(
-                    title = "${mode.title} Entry",
-                    amount = mode.entryFee,
+                    title = "${config.title} Entry",
+                    amount = config.entryFee,
                     isEarn = false
                 )
             )
         }
-        return Result.success(Unit)
+        return Result.success(config)
     }
 
     suspend fun recordMatchOutcome(
@@ -225,8 +438,12 @@ class FireBattleRepository(private val dao: FireBattleDao) {
         durationSeconds: Int
     ): Int {
         val profile = dao.getProfileOnce() ?: return 0
-        val waveBonus = wavesCleared * (15 * mode.coinMultiplier).toInt()
-        val victoryBonus = if (victory) (40 * mode.coinMultiplier).toInt() else 0
+        val config = dao.getModeConfig(mode.id)
+        val multiplier = config?.coinMultiplier ?: mode.coinMultiplier
+        val title = config?.title ?: mode.title
+
+        val waveBonus = wavesCleared * (15 * multiplier).toInt()
+        val victoryBonus = if (victory) (40 * multiplier).toInt() else 0
         val totalEarned = (coinsCollected + waveBonus + victoryBonus).coerceAtLeast(10)
         val xpGain = kills * 12 + wavesCleared * 35 + if (victory) 90 else 20
 
@@ -244,7 +461,7 @@ class FireBattleRepository(private val dao: FireBattleDao) {
 
         dao.insertMatchRecord(
             MatchRecordEntity(
-                modeTitle = mode.title,
+                modeTitle = title,
                 wavesCleared = wavesCleared,
                 kills = kills,
                 coinsEarned = totalEarned,
@@ -255,7 +472,7 @@ class FireBattleRepository(private val dao: FireBattleDao) {
 
         dao.insertTransaction(
             CoinTransactionEntity(
-                title = "${mode.title} ${if (victory) "Victory" else "Battle"} Reward",
+                title = "$title ${if (victory) "Victory" else "Battle"} Reward",
                 amount = totalEarned,
                 isEarn = true
             )
@@ -346,6 +563,154 @@ class FireBattleRepository(private val dao: FireBattleDao) {
         }
         val profile = dao.getProfileOnce() ?: return Result.failure(IllegalStateException("Profile missing"))
         dao.updateProfile(profile.copy(callsign = cleaned))
+        return Result.success(Unit)
+    }
+
+    // --- Admin Panel Operations ---
+
+    suspend fun adminAdjustCoins(amount: Int, isGrant: Boolean, reason: String): Result<Int> {
+        if (amount <= 0) return Result.failure(IllegalArgumentException("Enter an amount greater than 0"))
+        val profile = dao.getProfileOnce() ?: return Result.failure(IllegalStateException("Profile missing"))
+        val note = reason.trim().ifEmpty { if (isGrant) "Admin Coin Grant" else "Admin Coin Adjustment" }
+        val newBalance = if (isGrant) {
+            profile.coins + amount
+        } else {
+            (profile.coins - amount).coerceAtLeast(0)
+        }
+        val actualDelta = if (isGrant) amount else (profile.coins - newBalance)
+        dao.updateProfile(
+            profile.copy(
+                coins = newBalance,
+                totalCoinsEarned = if (isGrant) profile.totalCoinsEarned + actualDelta else profile.totalCoinsEarned
+            )
+        )
+        dao.insertTransaction(
+            CoinTransactionEntity(
+                title = "Admin: $note",
+                amount = actualDelta,
+                isEarn = isGrant
+            )
+        )
+        return Result.success(newBalance)
+    }
+
+    suspend fun adminCreateEsportMatch(
+        categoryId: String,
+        title: String,
+        mapName: String,
+        entryFee: Int,
+        prizePool: Int,
+        status: String
+    ): Result<Unit> {
+        val cleanTitle = title.trim()
+        if (cleanTitle.length < 3) {
+            return Result.failure(IllegalArgumentException("Match title must be at least 3 characters"))
+        }
+        val category = EsportCategory.entries.firstOrNull { it.id == categoryId } ?: EsportCategory.PYRO_ROYALE
+        dao.upsertEsportMatch(
+            EsportMatchEntity(
+                categoryId = category.id,
+                title = cleanTitle,
+                mapName = mapName.trim().ifEmpty { "Volcanic Core" },
+                entryFeeCoins = entryFee.coerceIn(0, 5000),
+                prizePoolCoins = prizePool.coerceIn(50, 50000),
+                perKillCoins = 15,
+                status = status,
+                joinedPlayers = 1,
+                maxPlayers = 20,
+                isJoined = false,
+                arenaModeId = category.defaultModeId
+            )
+        )
+        dao.insertNotifications(
+            listOf(
+                AppNotificationEntity(
+                    title = "New Match: $cleanTitle",
+                    message = "Entry ${if (entryFee == 0) "Free" else "$entryFee FC"} • Prize Pool $prizePool FC",
+                    isRead = false
+                )
+            )
+        )
+        return Result.success(Unit)
+    }
+
+    suspend fun adminDeleteEsportMatch(matchId: Long) {
+        dao.deleteEsportMatch(matchId)
+    }
+
+    suspend fun adminUpdateModeConfig(
+        modeId: String,
+        entryFee: Int,
+        coinMultiplier: Float,
+        totalWaves: Int
+    ): Result<Unit> {
+        val existing = dao.getModeConfig(modeId) ?: return Result.failure(IllegalArgumentException("Mode not found"))
+        dao.updateModeConfig(
+            existing.copy(
+                entryFee = entryFee.coerceIn(0, 5000),
+                coinMultiplier = coinMultiplier.coerceIn(0.5f, 10f),
+                totalWaves = totalWaves.coerceIn(1, 10)
+            )
+        )
+        return Result.success(Unit)
+    }
+
+    suspend fun adminCreateMission(
+        title: String,
+        targetCount: Int,
+        rewardCoins: Int,
+        missionType: String
+    ): Result<Unit> {
+        val cleanTitle = title.trim()
+        if (cleanTitle.length < 3) {
+            return Result.failure(IllegalArgumentException("Mission title must be at least 3 characters"))
+        }
+        val target = targetCount.coerceIn(1, 5000)
+        val reward = rewardCoins.coerceIn(10, 10000)
+        val subtitle = when (missionType) {
+            "KILLS" -> "Defeat $target enemy bots in the arena"
+            "COINS" -> "Collect $target FireCoins in battles"
+            "WAVE" -> "Clear at least Wave $target in one match"
+            else -> "Complete $target FireBattle matches"
+        }
+        dao.upsertMission(
+            BattleMissionEntity(
+                id = "custom_${System.currentTimeMillis()}",
+                title = cleanTitle,
+                subtitle = subtitle,
+                targetCount = target,
+                currentProgress = 0,
+                rewardCoins = reward,
+                claimed = false,
+                missionType = missionType
+            )
+        )
+        return Result.success(Unit)
+    }
+
+    suspend fun adminDeleteMission(missionId: String) {
+        dao.deleteMissionById(missionId)
+    }
+
+    suspend fun adminUpdatePin(newPin: String): Result<Unit> {
+        val cleaned = newPin.trim()
+        if (cleaned.length < 4 || cleaned.length > 8 || !cleaned.all { it.isDigit() }) {
+            return Result.failure(IllegalArgumentException("PIN must be 4-8 digits"))
+        }
+        val profile = dao.getProfileOnce() ?: return Result.failure(IllegalStateException("Profile missing"))
+        dao.updateProfile(profile.copy(adminPin = cleaned))
+        return Result.success(Unit)
+    }
+
+    suspend fun adminResetEconomy(): Result<Unit> {
+        dao.clearTransactions()
+        dao.clearMatchRecords()
+        dao.clearMissions()
+        dao.clearArmory()
+        dao.clearEsportMatches()
+        dao.clearNotifications()
+        dao.upsertProfile(PlayerProfile())
+        ensureInitialized()
         return Result.success(Unit)
     }
 }

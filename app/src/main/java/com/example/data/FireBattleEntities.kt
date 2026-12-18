@@ -6,9 +6,9 @@ import androidx.room.PrimaryKey
 @Entity(tableName = "player_profile")
 data class PlayerProfile(
     @PrimaryKey val id: Int = 1,
-    val callsign: String = "BlazeStriker",
-    val coins: Int = 250,
-    val totalCoinsEarned: Int = 250,
+    val callsign: String = "FireBattle",
+    val coins: Int = 350,
+    val totalCoinsEarned: Int = 350,
     val xp: Int = 0,
     val wins: Int = 0,
     val matchesPlayed: Int = 0,
@@ -19,7 +19,10 @@ data class PlayerProfile(
     val equippedSkinId: String = "skin_ember",
     val blasterLevel: Int = 1,
     val shieldLevel: Int = 1,
-    val magnetLevel: Int = 1
+    val magnetLevel: Int = 1,
+    val adminPin: String = "1234",
+    val referralCode: String = "FIRE-7721",
+    val referralClaimed: Boolean = false
 ) {
     val rankLevel: Int get() = (xp / 250) + 1
     val rankTitle: String
@@ -31,6 +34,41 @@ data class PlayerProfile(
             else -> "Spark Recruit"
         }
 }
+
+@Entity(tableName = "arena_mode_configs")
+data class ArenaModeConfigEntity(
+    @PrimaryKey val modeId: String,
+    val title: String,
+    val entryFee: Int,
+    val coinMultiplier: Float,
+    val totalWaves: Int
+)
+
+@Entity(tableName = "esport_matches")
+data class EsportMatchEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val categoryId: String,
+    val title: String,
+    val mapName: String,
+    val entryFeeCoins: Int,
+    val prizePoolCoins: Int,
+    val perKillCoins: Int,
+    val status: String, // UPCOMING, ONGOING, COMPLETED
+    val joinedPlayers: Int,
+    val maxPlayers: Int,
+    val isJoined: Boolean,
+    val arenaModeId: String,
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "app_notifications")
+data class AppNotificationEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val title: String,
+    val message: String,
+    val isRead: Boolean = false,
+    val timestamp: Long = System.currentTimeMillis()
+)
 
 @Entity(tableName = "armory_items")
 data class ArmoryItemEntity(

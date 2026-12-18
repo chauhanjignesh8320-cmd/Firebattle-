@@ -7,23 +7,33 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
-import androidx.compose.material.icons.filled.LocalFireDepartment
-import androidx.compose.material.icons.filled.MilitaryTech
-import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.CardGiftcard
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
-import androidx.compose.material.icons.outlined.LocalFireDepartment
-import androidx.compose.material.icons.outlined.MilitaryTech
-import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.CardGiftcard
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -32,14 +42,17 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -47,6 +60,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -59,10 +74,14 @@ import androidx.navigation.navArgument
 import com.example.game.ArenaScreen
 import com.example.model.ArenaMode
 import com.example.ui.FireBattleViewModel
-import com.example.ui.screens.ArmoryScreen
+import com.example.ui.screens.AdminPanelScreen
 import com.example.ui.screens.BattleHubScreen
-import com.example.ui.screens.MissionsScreen
+import com.example.ui.screens.HistoryScreen
+import com.example.ui.screens.MatchesLobbyScreen
+import com.example.ui.screens.ProfileScreen
+import com.example.ui.screens.ReferScreen
 import com.example.ui.screens.WalletScreen
+import com.example.ui.theme.EmberRed
 import com.example.ui.theme.FireBattleTheme
 import com.example.ui.theme.FireCoinGold
 import com.example.ui.theme.FlameOrange
@@ -72,11 +91,16 @@ import com.example.ui.theme.ObsidianSurface
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 
-const val ROUTE_BATTLE = "battle"
-const val ROUTE_MISSIONS = "missions"
-const val ROUTE_ARMORY = "armory"
+const val ROUTE_HOME = "home"
 const val ROUTE_WALLET = "wallet"
-const val ROUTE_ARENA = "arena/{modeId}"
+const val ROUTE_REFER = "refer"
+const val ROUTE_HISTORY = "history"
+const val ROUTE_PROFILE = "profile"
+const val ROUTE_ADMIN = "admin"
+const val ROUTE_MATCHES = "matches?status={status}&category={category}"
+
+private val NavBarBg = Color(0xFF141726)
+private val NavIndicatorPill = Color(0xFF6B341E)
 
 private data class NavDestination(
     val route: String,
@@ -88,25 +112,11 @@ private data class NavDestination(
 
 private val TopLevelDestinations = listOf(
     NavDestination(
-        route = ROUTE_BATTLE,
-        labelRes = R.string.nav_battle,
-        selectedIcon = Icons.Filled.LocalFireDepartment,
-        unselectedIcon = Icons.Outlined.LocalFireDepartment,
-        testTag = "nav_battle_tab"
-    ),
-    NavDestination(
-        route = ROUTE_MISSIONS,
-        labelRes = R.string.nav_missions,
-        selectedIcon = Icons.Filled.MilitaryTech,
-        unselectedIcon = Icons.Outlined.MilitaryTech,
-        testTag = "nav_missions_tab"
-    ),
-    NavDestination(
-        route = ROUTE_ARMORY,
-        labelRes = R.string.nav_armory,
-        selectedIcon = Icons.Filled.Shield,
-        unselectedIcon = Icons.Outlined.Shield,
-        testTag = "nav_armory_tab"
+        route = ROUTE_HOME,
+        labelRes = R.string.nav_home,
+        selectedIcon = Icons.Filled.Home,
+        unselectedIcon = Icons.Outlined.Home,
+        testTag = "nav_home_tab"
     ),
     NavDestination(
         route = ROUTE_WALLET,
@@ -114,6 +124,27 @@ private val TopLevelDestinations = listOf(
         selectedIcon = Icons.Filled.AccountBalanceWallet,
         unselectedIcon = Icons.Outlined.AccountBalanceWallet,
         testTag = "nav_wallet_tab"
+    ),
+    NavDestination(
+        route = ROUTE_REFER,
+        labelRes = R.string.nav_refer,
+        selectedIcon = Icons.Filled.CardGiftcard,
+        unselectedIcon = Icons.Outlined.CardGiftcard,
+        testTag = "nav_refer_tab"
+    ),
+    NavDestination(
+        route = ROUTE_HISTORY,
+        labelRes = R.string.nav_history,
+        selectedIcon = Icons.Filled.History,
+        unselectedIcon = Icons.Outlined.History,
+        testTag = "nav_history_tab"
+    ),
+    NavDestination(
+        route = ROUTE_PROFILE,
+        labelRes = R.string.nav_profile,
+        selectedIcon = Icons.Filled.Person,
+        unselectedIcon = Icons.Outlined.Person,
+        testTag = "nav_profile_tab"
     )
 )
 
@@ -142,8 +173,14 @@ fun FireBattleApp(
     val snackbarHostState = remember { SnackbarHostState() }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
-    val isInArena = currentRoute?.startsWith("arena/") == true
+    val isFullScreen = currentRoute?.startsWith("arena/") == true ||
+        currentRoute == ROUTE_ADMIN ||
+        currentRoute?.startsWith("matches") == true
     var arenaRunId by remember { mutableIntStateOf(0) }
+
+    var showAdminPinDialog by remember { mutableStateOf(false) }
+    var pinInput by remember { mutableStateOf("") }
+    var pinError by remember { mutableStateOf(false) }
 
     val claimableCount = remember(uiState.canClaimDaily, uiState.missions) {
         val daily = if (uiState.canClaimDaily) 1 else 0
@@ -160,14 +197,14 @@ fun FireBattleApp(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(ObsidianBg)
+            .background(Color(0xFF111422))
     ) {
-        val useNavRail = maxWidth >= 600.dp && !isInArena
+        val useNavRail = maxWidth >= 600.dp && !isFullScreen
 
         Row(modifier = Modifier.fillMaxSize()) {
             if (useNavRail) {
                 NavigationRail(
-                    containerColor = ObsidianSurface,
+                    containerColor = NavBarBg,
                     contentColor = TextPrimary
                 ) {
                     TopLevelDestinations.forEach { dest ->
@@ -176,7 +213,7 @@ fun FireBattleApp(
                             selected = selected,
                             onClick = {
                                 navController.navigate(dest.route) {
-                                    popUpTo(ROUTE_BATTLE) { saveState = true }
+                                    popUpTo(ROUTE_HOME) { saveState = true }
                                     launchSingleTop = true
                                     restoreState = true
                                 }
@@ -185,14 +222,14 @@ fun FireBattleApp(
                                 NavTabIcon(
                                     dest = dest,
                                     selected = selected,
-                                    badgeCount = if (dest.route == ROUTE_MISSIONS) claimableCount else 0
+                                    badgeCount = if (dest.route == ROUTE_REFER) claimableCount else 0
                                 )
                             },
                             label = { Text(stringResource(dest.labelRes)) },
                             colors = NavigationRailItemDefaults.colors(
-                                selectedIconColor = ObsidianBg,
-                                selectedTextColor = FlameOrange,
-                                indicatorColor = FlameOrange,
+                                selectedIconColor = Color.White,
+                                selectedTextColor = Color(0xFFFF7A2F),
+                                indicatorColor = NavIndicatorPill,
                                 unselectedIconColor = TextSecondary,
                                 unselectedTextColor = TextSecondary
                             ),
@@ -204,13 +241,13 @@ fun FireBattleApp(
 
             Scaffold(
                 modifier = Modifier.fillMaxSize(),
-                containerColor = ObsidianBg,
-                contentWindowInsets = if (isInArena) WindowInsets(0, 0, 0, 0) else WindowInsets.safeDrawing,
+                containerColor = Color(0xFF111422),
+                contentWindowInsets = if (currentRoute?.startsWith("arena/") == true) WindowInsets(0, 0, 0, 0) else WindowInsets.safeDrawing,
                 snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
                 bottomBar = {
-                    if (!useNavRail && !isInArena) {
+                    if (!useNavRail && !isFullScreen) {
                         NavigationBar(
-                            containerColor = ObsidianSurface,
+                            containerColor = NavBarBg,
                             windowInsets = WindowInsets.navigationBars
                         ) {
                             TopLevelDestinations.forEach { dest ->
@@ -219,7 +256,7 @@ fun FireBattleApp(
                                     selected = selected,
                                     onClick = {
                                         navController.navigate(dest.route) {
-                                            popUpTo(ROUTE_BATTLE) { saveState = true }
+                                            popUpTo(ROUTE_HOME) { saveState = true }
                                             launchSingleTop = true
                                             restoreState = true
                                         }
@@ -228,7 +265,7 @@ fun FireBattleApp(
                                         NavTabIcon(
                                             dest = dest,
                                             selected = selected,
-                                            badgeCount = if (dest.route == ROUTE_MISSIONS) claimableCount else 0
+                                            badgeCount = if (dest.route == ROUTE_REFER) claimableCount else 0
                                         )
                                     },
                                     label = {
@@ -238,9 +275,9 @@ fun FireBattleApp(
                                         )
                                     },
                                     colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = ObsidianBg,
-                                        selectedTextColor = FlameOrange,
-                                        indicatorColor = FlameOrange,
+                                        selectedIconColor = Color.White,
+                                        selectedTextColor = Color(0xFFFF7A2F),
+                                        indicatorColor = NavIndicatorPill,
                                         unselectedIconColor = TextSecondary,
                                         unselectedTextColor = TextSecondary
                                     ),
@@ -253,43 +290,113 @@ fun FireBattleApp(
             ) { innerPadding ->
                 NavHost(
                     navController = navController,
-                    startDestination = ROUTE_BATTLE,
+                    startDestination = ROUTE_HOME,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding)
                 ) {
-                    composable(ROUTE_BATTLE) {
+                    composable(ROUTE_HOME) {
                         BattleHubScreen(
                             uiState = uiState,
-                            onSelectMode = viewModel::selectMode,
-                            onDeployArena = { mode ->
+                            onOpenMatchesByStatus = { status ->
+                                navController.navigate("matches?status=$status&category=ALL")
+                            },
+                            onOpenCategory = { category ->
+                                val catParam = if (category.id == "ALL_MATCHES") "ALL_MATCHES" else category.id
+                                navController.navigate("matches?status=ALL&category=$catParam")
+                            },
+                            onViewAllMatches = {
+                                navController.navigate("matches?status=ALL&category=ALL_MATCHES")
+                            },
+                            onOpenAdmin = {
+                                pinInput = ""
+                                pinError = false
+                                showAdminPinDialog = true
+                            },
+                            onMarkNotificationsRead = viewModel::markNotificationsRead
+                        )
+                    }
+                    composable(ROUTE_WALLET) {
+                        WalletScreen(
+                            uiState = uiState,
+                            onClaimDaily = viewModel::claimDailyCheckIn,
+                            onOpenAdmin = {
+                                pinInput = ""
+                                pinError = false
+                                showAdminPinDialog = true
+                            }
+                        )
+                    }
+                    composable(ROUTE_REFER) {
+                        ReferScreen(
+                            uiState = uiState,
+                            onClaimDaily = viewModel::claimDailyCheckIn,
+                            onClaimMission = viewModel::claimMission,
+                            onRefreshMissions = viewModel::refreshMissions,
+                            onRedeemReferral = viewModel::claimReferralBonus
+                        )
+                    }
+                    composable(ROUTE_HISTORY) {
+                        HistoryScreen(uiState = uiState)
+                    }
+                    composable(ROUTE_PROFILE) {
+                        ProfileScreen(
+                            uiState = uiState,
+                            upgradeCostProvider = viewModel::gearUpgradeCost,
+                            onUpgradeGear = viewModel::upgradeGear,
+                            onUnlockOrEquipSkin = viewModel::unlockOrEquipSkin,
+                            onUpdateCallsign = viewModel::updateCallsign,
+                            onOpenAdmin = {
+                                pinInput = ""
+                                pinError = false
+                                showAdminPinDialog = true
+                            }
+                        )
+                    }
+                    composable(
+                        route = ROUTE_MATCHES,
+                        arguments = listOf(
+                            navArgument("status") { type = NavType.StringType; defaultValue = "ALL" },
+                            navArgument("category") { type = NavType.StringType; defaultValue = "ALL_MATCHES" }
+                        )
+                    ) { entry ->
+                        val statusArg = entry.arguments?.getString("status") ?: "ALL"
+                        val catArg = entry.arguments?.getString("category") ?: "ALL_MATCHES"
+                        MatchesLobbyScreen(
+                            uiState = uiState,
+                            initialStatusFilter = if (statusArg == "ALL") null else statusArg,
+                            initialCategoryFilter = if (catArg == "ALL") null else catArg,
+                            onBack = { navController.popBackStack() },
+                            onJoinAndPlay = { match ->
+                                viewModel.joinEsportMatch(match.id) { joinedMatch ->
+                                    val mode = ArenaMode.fromId(joinedMatch.arenaModeId)
+                                    viewModel.startArenaMatch(mode, waiveFee = true) {
+                                        arenaRunId++
+                                        navController.navigate("arena/${mode.id}?run=$arenaRunId")
+                                    }
+                                }
+                            },
+                            onQuickPlayMode = { mode ->
                                 viewModel.startArenaMatch(mode) {
                                     arenaRunId++
                                     navController.navigate("arena/${mode.id}?run=$arenaRunId")
                                 }
-                            },
-                            onClaimDaily = viewModel::claimDailyCheckIn,
-                            onUpdateCallsign = viewModel::updateCallsign
+                            }
                         )
                     }
-                    composable(ROUTE_MISSIONS) {
-                        MissionsScreen(
+                    composable(ROUTE_ADMIN) {
+                        AdminPanelScreen(
                             uiState = uiState,
-                            onClaimDaily = viewModel::claimDailyCheckIn,
-                            onClaimMission = viewModel::claimMission,
-                            onRefreshMissions = viewModel::refreshMissions
+                            onBack = { navController.popBackStack() },
+                            onAdjustCoins = viewModel::adminAdjustCoins,
+                            onCreateMatch = viewModel::adminCreateEsportMatch,
+                            onDeleteMatch = viewModel::adminDeleteEsportMatch,
+                            onSaveModeConfig = viewModel::adminUpdateModeConfig,
+                            onCreateMission = viewModel::adminCreateMission,
+                            onDeleteMission = viewModel::adminDeleteMission,
+                            onUpdatePin = viewModel::adminUpdatePin,
+                            onResetEconomy = viewModel::adminResetEconomy
                         )
-                    }
-                    composable(ROUTE_ARMORY) {
-                        ArmoryScreen(
-                            uiState = uiState,
-                            upgradeCostProvider = viewModel::gearUpgradeCost,
-                            onUpgradeGear = viewModel::upgradeGear,
-                            onUnlockOrEquipSkin = viewModel::unlockOrEquipSkin
-                        )
-                    }
-                    composable(ROUTE_WALLET) {
-                        WalletScreen(uiState = uiState)
                     }
                     composable(
                         route = "arena/{modeId}?run={runId}",
@@ -299,9 +406,12 @@ fun FireBattleApp(
                         )
                     ) { entry ->
                         val mode = ArenaMode.fromId(entry.arguments?.getString("modeId"))
+                        val cfg = uiState.configFor(mode)
                         val equippedSkin = uiState.skins.firstOrNull { it.id == uiState.profile.equippedSkinId }
                         ArenaScreen(
                             mode = mode,
+                            coinMultiplier = cfg.coinMultiplier,
+                            totalWaves = cfg.totalWaves,
                             profile = uiState.profile,
                             equippedSkin = equippedSkin,
                             matchSummary = matchSummary,
@@ -319,19 +429,81 @@ fun FireBattleApp(
                                 viewModel.startArenaMatch(mode) {
                                     arenaRunId++
                                     navController.navigate("arena/${mode.id}?run=$arenaRunId") {
-                                        popUpTo(ROUTE_BATTLE) { inclusive = false }
+                                        popUpTo(ROUTE_HOME) { inclusive = false }
                                     }
                                 }
                             },
                             onExitArena = {
                                 viewModel.clearMatchSummary()
-                                navController.popBackStack(ROUTE_BATTLE, inclusive = false)
+                                navController.popBackStack(ROUTE_HOME, inclusive = false)
                             }
                         )
                     }
                 }
             }
         }
+    }
+
+    if (showAdminPinDialog) {
+        AlertDialog(
+            onDismissRequest = { showAdminPinDialog = false },
+            containerColor = ObsidianCard,
+            title = { Text("Admin Access", color = TextPrimary) },
+            text = {
+                Column {
+                    Text(
+                        text = "Enter Admin PIN to manage coins, matches, and missions. (Default PIN: 1234)",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextSecondary
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = pinInput,
+                        onValueChange = {
+                            pinInput = it.filter { ch -> ch.isDigit() }.take(8)
+                            pinError = false
+                        },
+                        label = { Text("Admin PIN") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        isError = pinError,
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("admin_pin_input")
+                    )
+                    if (pinError) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Incorrect PIN. Try again.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = EmberRed
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (pinInput == uiState.profile.adminPin) {
+                            showAdminPinDialog = false
+                            navController.navigate(ROUTE_ADMIN)
+                        } else {
+                            pinError = true
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = FlameOrange, contentColor = ObsidianBg),
+                    modifier = Modifier.testTag("admin_pin_unlock_button")
+                ) {
+                    Text("Unlock")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAdminPinDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 }
 

@@ -3,9 +3,12 @@ package com.example.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.AppNotificationEntity
+import com.example.data.ArenaModeConfigEntity
 import com.example.data.ArmoryItemEntity
 import com.example.data.BattleMissionEntity
 import com.example.data.CoinTransactionEntity
+import com.example.data.EsportMatchEntity
 import com.example.data.FireBattleDatabase
 import com.example.data.FireBattleRepository
 import com.example.data.GearType
@@ -25,6 +28,9 @@ import kotlinx.coroutines.launch
 data class FireBattleUiState(
     val isLoading: Boolean = true,
     val profile: PlayerProfile = PlayerProfile(),
+    val modeConfigs: List<ArenaModeConfigEntity> = emptyList(),
+    val esportMatches: List<EsportMatchEntity> = emptyList(),
+    val notifications: List<AppNotificationEntity> = emptyList(),
     val skins: List<ArmoryItemEntity> = emptyList(),
     val missions: List<BattleMissionEntity> = emptyList(),
     val transactions: List<CoinTransactionEntity> = emptyList(),
@@ -32,7 +38,28 @@ data class FireBattleUiState(
     val selectedMode: ArenaMode = ArenaMode.SKIRMISH,
     val canClaimDaily: Boolean = true,
     val nextDailyReward: Int = 100
-)
+) {
+    val unreadNotificationsCount: Int
+        get() = notifications.count { !it.isRead }
+
+    val upcomingCount: Int
+        get() = esportMatches.count { it.status == "UPCOMING" }
+
+    val ongoingCount: Int
+        get() = esportMatches.count { it.status == "ONGOING" }
+
+    val completedCount: Int
+        get() = esportMatches.count { it.status == "COMPLETED" }
+
+    fun configFor(mode: ArenaMode): ArenaModeConfigEntity =
+        modeConfigs.firstOrNull { it.modeId == mode.id } ?: ArenaModeConfigEntity(
+            modeId = mode.id,
+            title = mode.title,
+            entryFee = mode.entryFee,
+            coinMultiplier = mode.coinMultiplier,
+            totalWaves = mode.totalWaves
+        )
+}
 
 class FireBattleViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -49,6 +76,9 @@ class FireBattleViewModel(application: Application) : AndroidViewModel(applicati
 
     val uiState: StateFlow<FireBattleUiState> = combine(
         repository.profile,
+        repository.modeConfigs,
+        repository.esportMatches,
+        repository.notifications,
         repository.armoryItems,
         repository.missions,
         repository.transactions,
@@ -57,14 +87,20 @@ class FireBattleViewModel(application: Application) : AndroidViewModel(applicati
     ) { values ->
         val profile = values[0] as PlayerProfile
         @Suppress("UNCHECKED_CAST")
-        val skins = values[1] as List<ArmoryItemEntity>
+        val modeConfigs = values[1] as List<ArenaModeConfigEntity>
         @Suppress("UNCHECKED_CAST")
-        val missions = values[2] as List<BattleMissionEntity>
+        val matches = values[2] as List<EsportMatchEntity>
         @Suppress("UNCHECKED_CAST")
-        val transactions = values[3] as List<CoinTransactionEntity>
+        val notifications = values[3] as List<AppNotificationEntity>
         @Suppress("UNCHECKED_CAST")
-        val records = values[4] as List<MatchRecordEntity>
-        val mode = values[5] as ArenaMode
+        val skins = values[4] as List<ArmoryItemEntity>
+        @Suppress("UNCHECKED_CAST")
+        val missions = values[5] as List<BattleMissionEntity>
+        @Suppress("UNCHECKED_CAST")
+        val transactions = values[6] as List<CoinTransactionEntity>
+        @Suppress("UNCHECKED_CAST")
+        val records = values[7] as List<MatchRecordEntity>
+        val mode = values[8] as ArenaMode
 
         val today = repository.currentEpochDay()
         val canClaim = profile.lastCheckInEpochDay != today
@@ -79,6 +115,9 @@ class FireBattleViewModel(application: Application) : AndroidViewModel(applicati
         FireBattleUiState(
             isLoading = false,
             profile = profile,
+            modeConfigs = modeConfigs,
+            esportMatches = matches,
+            notifications = notifications,
             skins = skins,
             missions = missions,
             transactions = transactions,
@@ -107,11 +146,42 @@ class FireBattleViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch {
             repository.claimDailyCheckIn()
                 .onSuccess { reward ->
-                    _snackbarEvents.emit("Claimed +$reward FireCoins daily streak bonus!")
+                    _snackbarEvents.emit("Claimed +$reward FireCoins daily bonus!")
                 }
                 .onFailure { err ->
                     _snackbarEvents.emit(err.message ?: "Already claimed today")
                 }
+        }
+    }
+
+    fun claimReferralBonus(code: String) {
+        viewModelScope.launch {
+            repository.claimReferralBonus(code)
+                .onSuccess { reward ->
+                    _snackbarEvents.emit("Invite code redeemed! +$reward FireCoins")
+                }
+                .onFailure { err ->
+                    _snackbarEvents.emit(err.message ?: "Unable to redeem code")
+                }
+        }
+    }
+
+    fun joinEsportMatch(matchId: Long, onJoined: (EsportMatchEntity) -> Unit) {
+        viewModelScope.launch {
+            repository.joinEsportMatch(matchId)
+                .onSuccess { match ->
+                    _snackbarEvents.emit("Joined ${match.title}! Ready to deploy.")
+                    onJoined(match)
+                }
+                .onFailure { err ->
+                    _snackbarEvents.emit(err.message ?: "Could not join match")
+                }
+        }
+    }
+
+    fun markNotificationsRead() {
+        viewModelScope.launch {
+            repository.markAllNotificationsRead()
         }
     }
 
@@ -169,10 +239,10 @@ class FireBattleViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
-    fun startArenaMatch(mode: ArenaMode, onAllowed: () -> Unit) {
+    fun startArenaMatch(mode: ArenaMode, waiveFee: Boolean = false, onAllowed: () -> Unit) {
         viewModelScope.launch {
             _activeMatchResult.value = null
-            repository.startArenaMatch(mode)
+            repository.startArenaMatch(mode, waiveFee)
                 .onSuccess { onAllowed() }
                 .onFailure { err -> _snackbarEvents.emit(err.message ?: "Cannot start match") }
         }
@@ -195,9 +265,11 @@ class FireBattleViewModel(application: Application) : AndroidViewModel(applicati
                 victory = victory,
                 durationSeconds = durationSeconds
             )
+            val totalWaves = uiState.value.configFor(mode).totalWaves
             val waveBonus = (totalEarned - arenaCoinsCollected).coerceAtLeast(0)
             _activeMatchResult.value = MatchSummary(
                 mode = mode,
+                totalWaves = totalWaves,
                 wavesCleared = wavesCleared,
                 kills = kills,
                 arenaCoins = arenaCoinsCollected,
@@ -212,10 +284,86 @@ class FireBattleViewModel(application: Application) : AndroidViewModel(applicati
     fun clearMatchSummary() {
         _activeMatchResult.value = null
     }
+
+    // --- Admin Actions ---
+
+    fun adminAdjustCoins(amount: Int, isGrant: Boolean, reason: String) {
+        viewModelScope.launch {
+            repository.adminAdjustCoins(amount, isGrant, reason)
+                .onSuccess { newBal ->
+                    val verb = if (isGrant) "Granted" else "Deducted"
+                    _snackbarEvents.emit("$verb $amount FC • New balance: $newBal FC")
+                }
+                .onFailure { err ->
+                    _snackbarEvents.emit(err.message ?: "Coin adjustment failed")
+                }
+        }
+    }
+
+    fun adminCreateEsportMatch(
+        categoryId: String,
+        title: String,
+        mapName: String,
+        entryFee: Int,
+        prizePool: Int,
+        status: String
+    ) {
+        viewModelScope.launch {
+            repository.adminCreateEsportMatch(categoryId, title, mapName, entryFee, prizePool, status)
+                .onSuccess { _snackbarEvents.emit("Match '$title' published!") }
+                .onFailure { err -> _snackbarEvents.emit(err.message ?: "Could not create match") }
+        }
+    }
+
+    fun adminDeleteEsportMatch(matchId: Long) {
+        viewModelScope.launch {
+            repository.adminDeleteEsportMatch(matchId)
+            _snackbarEvents.emit("Match removed")
+        }
+    }
+
+    fun adminUpdateModeConfig(modeId: String, entryFee: Int, multiplier: Float, waves: Int) {
+        viewModelScope.launch {
+            repository.adminUpdateModeConfig(modeId, entryFee, multiplier, waves)
+                .onSuccess { _snackbarEvents.emit("Arena mode config saved!") }
+                .onFailure { err -> _snackbarEvents.emit(err.message ?: "Failed to update mode") }
+        }
+    }
+
+    fun adminCreateMission(title: String, targetCount: Int, rewardCoins: Int, missionType: String) {
+        viewModelScope.launch {
+            repository.adminCreateMission(title, targetCount, rewardCoins, missionType)
+                .onSuccess { _snackbarEvents.emit("Custom mission added!") }
+                .onFailure { err -> _snackbarEvents.emit(err.message ?: "Failed to add mission") }
+        }
+    }
+
+    fun adminDeleteMission(missionId: String) {
+        viewModelScope.launch {
+            repository.adminDeleteMission(missionId)
+            _snackbarEvents.emit("Mission removed")
+        }
+    }
+
+    fun adminUpdatePin(newPin: String) {
+        viewModelScope.launch {
+            repository.adminUpdatePin(newPin)
+                .onSuccess { _snackbarEvents.emit("Admin PIN updated") }
+                .onFailure { err -> _snackbarEvents.emit(err.message ?: "Invalid PIN") }
+        }
+    }
+
+    fun adminResetEconomy() {
+        viewModelScope.launch {
+            repository.adminResetEconomy()
+            _snackbarEvents.emit("FireBattle economy reset to starter state")
+        }
+    }
 }
 
 data class MatchSummary(
     val mode: ArenaMode,
+    val totalWaves: Int,
     val wavesCleared: Int,
     val kills: Int,
     val arenaCoins: Int,
