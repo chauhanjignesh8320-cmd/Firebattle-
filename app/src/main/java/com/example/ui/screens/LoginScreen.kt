@@ -229,9 +229,10 @@ fun LoginScreen(
                                     errorMessage = msg
                                 },
                                 scope = scope,
-                                onAuthCancelled = {
+                                onAuthCancelled = { detail ->
                                     isLoading = false
-                                    errorMessage = "Sign-in cancelled or blocked. If you built this APK on GitHub, make sure debug.keystore.base64 in the repo matches Firebase SHA-1."
+                                    val extra = detail?.takeIf { it.isNotBlank() }?.let { "\n($it)" }.orEmpty()
+                                    errorMessage = "Sign-in cancelled or blocked. Make sure GitHub repo has matching debug.keystore.base64.$extra"
                                 }
                             )
                         },
