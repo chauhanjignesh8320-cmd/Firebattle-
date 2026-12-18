@@ -27,7 +27,8 @@ data class PlayerProfile(
     val magnetLevel: Int = 1,
     val adminPin: String = "1234",
     val referralCode: String = "FIRE-7721",
-    val referralClaimed: Boolean = false
+    val referralClaimed: Boolean = false,
+    val importanceNoticeEnabled: Boolean = true
 ) {
     val rankLevel: Int get() = (xp / 250) + 1
     val rankTitle: String

@@ -359,13 +359,22 @@ fun FireBattleApp(
                     composable(ROUTE_PROFILE) {
                         ProfileScreen(
                             uiState = uiState,
-                            onUpdateIdentity = viewModel::updatePlayerIdentity,
-                            onLogout = viewModel::logoutAccount,
+                            onOpenWallet = {
+                                navController.navigate(ROUTE_WALLET) {
+                                    popUpTo(ROUTE_HOME) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
                             onOpenAdmin = {
                                 pinInput = ""
                                 pinError = false
                                 showAdminPinDialog = true
-                            }
+                            },
+                            onMarkNotificationsRead = viewModel::markNotificationsRead,
+                            onToggleImportanceNotice = viewModel::toggleImportanceNotice,
+                            onUpdateIdentity = viewModel::updatePlayerIdentity,
+                            onLogout = viewModel::logoutAccount
                         )
                     }
                     composable(

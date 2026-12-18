@@ -670,6 +670,11 @@ class FireBattleRepository(private val dao: FireBattleDao) {
         return Result.success(Unit)
     }
 
+    suspend fun setImportanceNoticeEnabled(enabled: Boolean) {
+        val profile = dao.getProfileOnce() ?: return
+        dao.updateProfile(profile.copy(importanceNoticeEnabled = enabled))
+    }
+
     // --- Admin Panel Operations ---
 
     suspend fun adminAdjustCoins(amount: Int, isGrant: Boolean, reason: String): Result<Int> {

@@ -300,6 +300,13 @@ class FireBattleViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
+    fun toggleImportanceNotice(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.setImportanceNoticeEnabled(enabled)
+            _snackbarEvents.emit(if (enabled) "Importance Notice enabled" else "Importance Notice muted")
+        }
+    }
+
     fun startArenaMatch(mode: ArenaMode, waiveFee: Boolean = false, onAllowed: () -> Unit) {
         viewModelScope.launch {
             _activeMatchResult.value = null
