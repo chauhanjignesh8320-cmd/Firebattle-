@@ -231,6 +231,7 @@ fun LoginScreen(
                                 scope = scope,
                                 onAuthCancelled = {
                                     isLoading = false
+                                    errorMessage = "Sign-in cancelled or blocked. If you built this APK on GitHub, make sure debug.keystore.base64 in the repo matches Firebase SHA-1."
                                 }
                             )
                         },

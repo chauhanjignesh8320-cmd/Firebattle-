@@ -93,7 +93,7 @@ fun onGoogleSignInClicked(
         onAuthError("Unable to launch Google Sign-In without an Activity context")
         return
     }
-    val clientId = resolveWebClientId(context) ?: run {
+    val clientId = resolveWebClientId(context)?.trim() ?: run {
         onAuthError("Google Sign-In configuration missing: add app/google-services.json before building.")
         return
     }
@@ -103,7 +103,20 @@ fun onGoogleSignInClicked(
         .build()
     scope.launch {
         try {
-            val cred = credentialManager.getCredential(activity, request).credential
+            val cred = try {
+                credentialManager.getCredential(activity, request).credential
+            } catch (primaryError: androidx.credentials.exceptions.NoCredentialException) {
+                Log.w("Auth", "Primary Google sign-in option returned NoCredentialException, trying GoogleIdOption fallback", primaryError)
+                val fallbackOption = GetGoogleIdOption.Builder()
+                    .setFilterByAuthorizedAccounts(false)
+                    .setServerClientId(clientId)
+                    .setAutoSelectEnabled(false)
+                    .build()
+                val fallbackRequest = GetCredentialRequest.Builder()
+                    .addCredentialOption(fallbackOption)
+                    .build()
+                credentialManager.getCredential(activity, fallbackRequest).credential
+            }
             if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                 val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
                 Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
@@ -118,7 +131,8 @@ fun onGoogleSignInClicked(
             throw e
         } catch (e: Exception) {
             Log.e("Auth", "Google Sign-In failed", e)
-            onAuthError(e.localizedMessage ?: "Google Sign-In failed")
+            val detail = e.localizedMessage ?: e::class.java.simpleName
+            onAuthError("Google Sign-In error: $detail")
         }
     }
 }
