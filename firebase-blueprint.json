@@ -185,6 +185,52 @@
         "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp created." }
       },
       "required": ["title", "message", "visible", "createdBy", "createdAt"]
+    },
+    "ReferralCode": {
+      "title": "ReferralCode",
+      "description": "Public PII-free referral code lookup mapping a code to its owner UID.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "description": "Uppercase referral code." },
+        "ownerUid": { "type": "string", "description": "Firebase Auth UID of the referrer." },
+        "ownerCallsign": { "type": "string", "description": "In-game name of the referrer." },
+        "visible": { "type": "boolean", "description": "Visibility flag." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp created." }
+      },
+      "required": ["code", "ownerUid", "ownerCallsign", "visible", "createdAt"]
+    },
+    "ReferralReward": {
+      "title": "ReferralReward",
+      "description": "50-Coin referral reward record written for a referrer when a friend redeems their link or code.",
+      "type": "object",
+      "properties": {
+        "referrerUid": { "type": "string", "description": "UID of the player who shared the referral link." },
+        "referredUid": { "type": "string", "description": "UID of the friend who redeemed the referral." },
+        "referredCallsign": { "type": "string", "description": "In-game name of the referred friend." },
+        "codeUsed": { "type": "string", "description": "Referral code redeemed." },
+        "rewardCoins": { "type": "integer", "description": "Fixed 50-Coin referral reward." },
+        "claimedByReferrer": { "type": "boolean", "description": "Whether the referrer has credited these 50 Coins." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp redeemed." }
+      },
+      "required": ["referrerUid", "referredUid", "referredCallsign", "codeUsed", "rewardCoins", "claimedByReferrer", "createdAt"]
+    },
+    "UpiRedeemRequest": {
+      "title": "UpiRedeemRequest",
+      "description": "Player UPI payout redemption request at 10 Coins = 1 INR (tiers: 10, 50, 100, 200, 300, 500, 1000 INR).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "callsign": { "type": "string", "description": "Player in-game name." },
+        "gmail": { "type": "string", "description": "Player Gmail." },
+        "upiId": { "type": "string", "description": "Destination UPI ID (e.g., player@upi)." },
+        "amountInr": { "type": "integer", "description": "Redemption value in INR (10, 50, 100, 200, 300, 500, 1000)." },
+        "coinsDeducted": { "type": "integer", "description": "Coins deducted at 10 Coins per 1 INR." },
+        "status": { "type": "string", "enum": ["PENDING", "PAID", "REJECTED"], "description": "Redemption processing status." },
+        "adminNote": { "type": "string", "description": "Admin payout reference or status note." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp requested." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp updated." }
+      },
+      "required": ["userId", "callsign", "gmail", "upiId", "amountInr", "coinsDeducted", "status", "adminNote", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -203,6 +249,18 @@
     "/users/{userId}/joined_matches/{matchId}": {
       "schema": { "$ref": "#/entities/JoinedMatchRef" },
       "description": "Matches joined by userId."
+    },
+    "/users/{userId}/referral_rewards/{referredUid}": {
+      "schema": { "$ref": "#/entities/ReferralReward" },
+      "description": "50-Coin referral rewards earned by userId from referred friends."
+    },
+    "/upi_redeems/{redeemId}": {
+      "schema": { "$ref": "#/entities/UpiRedeemRequest" },
+      "description": "Player UPI payout redemption requests (owner + admin only)."
+    },
+    "/referral_codes/{code}": {
+      "schema": { "$ref": "#/entities/ReferralCode" },
+      "description": "PII-free lookup mapping referral codes to referrer UIDs."
     },
     "/admins/{adminUid}": {
       "schema": { "$ref": "#/entities/AdminRecord" },

@@ -1,5 +1,6 @@
 package com.example
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -181,22 +182,42 @@ internal fun FirebaseAuth.authStateFlow(): Flow<FirebaseUser?> = callbackFlow {
 }
 
 class MainActivity : ComponentActivity() {
+    private val deepLinkInviteCode = mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        deepLinkInviteCode.value = extractInviteCodeFromIntent(intent)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         )
         setContent {
             FireBattleTheme {
-                FireBattleAppNavigation()
+                FireBattleAppNavigation(
+                    pendingInviteCode = deepLinkInviteCode.value,
+                    onConsumeInviteCode = { deepLinkInviteCode.value = null }
+                )
             }
         }
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        extractInviteCodeFromIntent(intent)?.let { code ->
+            deepLinkInviteCode.value = code
+        }
+    }
+
+    private fun extractInviteCodeFromIntent(intent: Intent?): String? =
+        intent?.data?.getQueryParameter("code")?.trim()?.uppercase()?.takeIf { it.isNotBlank() }
 }
 
 @Composable
-fun FireBattleAppNavigation() {
+fun FireBattleAppNavigation(
+    pendingInviteCode: String? = null,
+    onConsumeInviteCode: () -> Unit = {}
+) {
     val context = LocalContext.current
     val auth = remember(context) {
         val ready = FirebaseApp.getApps(context).isNotEmpty() ||
@@ -223,7 +244,11 @@ fun FireBattleAppNavigation() {
         )
     } else {
         key(user.uid) {
-            FireBattleAuthenticatedApp(currentUserId = user.uid)
+            FireBattleAuthenticatedApp(
+                currentUserId = user.uid,
+                pendingInviteCode = pendingInviteCode,
+                onConsumeInviteCode = onConsumeInviteCode
+            )
         }
     }
 }
@@ -272,7 +297,11 @@ private fun FirebaseConfigMissingScreen() {
 }
 
 @Composable
-fun FireBattleAuthenticatedApp(currentUserId: String) {
+fun FireBattleAuthenticatedApp(
+    currentUserId: String,
+    pendingInviteCode: String? = null,
+    onConsumeInviteCode: () -> Unit = {}
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
@@ -302,6 +331,19 @@ fun FireBattleAuthenticatedApp(currentUserId: String) {
         currentRoute?.startsWith("matches") == true
     var arenaRunId by remember { mutableIntStateOf(0) }
     var showAdminRestrictedDialog by remember { mutableStateOf(false) }
+    var prefillInviteCode by remember(currentUserId) { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(pendingInviteCode, uiState.isLoading) {
+        if (!uiState.isLoading && !pendingInviteCode.isNullOrBlank()) {
+            prefillInviteCode = pendingInviteCode
+            onConsumeInviteCode()
+            navController.navigate(ROUTE_REFER) {
+                popUpTo(ROUTE_HOME) { saveState = true }
+                launchSingleTop = true
+                restoreState = true
+            }
+        }
+    }
 
     LaunchedEffect(Unit) {
         viewModel.snackbarEvents.collect { message ->
@@ -444,12 +486,19 @@ fun FireBattleAuthenticatedApp(currentUserId: String) {
                         )
                     }
                     composable(ROUTE_WALLET) {
-                        WalletScreen(uiState = uiState)
+                        WalletScreen(
+                            uiState = uiState,
+                            onSubmitUpiRedeem = viewModel::submitUpiRedeem
+                        )
                     }
                     composable(ROUTE_REFER) {
                         ReferScreen(
                             uiState = uiState,
-                            onRedeemReferral = viewModel::claimReferralBonus
+                            initialInviteCode = prefillInviteCode,
+                            onRedeemReferral = { input ->
+                                prefillInviteCode = null
+                                viewModel.claimReferralBonus(input)
+                            }
                         )
                     }
                     composable(ROUTE_HISTORY) {
@@ -513,7 +562,8 @@ fun FireBattleAuthenticatedApp(currentUserId: String) {
                             onCreateMatch = viewModel::adminCreateEsportMatch,
                             onUpdateMatchStatus = viewModel::adminUpdateMatchStatus,
                             onDeleteMatch = viewModel::adminDeleteEsportMatch,
-                            onPublishAnnouncement = viewModel::adminPublishAnnouncement
+                            onPublishAnnouncement = viewModel::adminPublishAnnouncement,
+                            onProcessUpiRedeem = viewModel::adminProcessUpiRedeem
                         )
                     }
                     composable(

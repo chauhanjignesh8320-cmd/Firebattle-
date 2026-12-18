@@ -81,6 +81,7 @@ fun AdminPanelScreen(
     onUpdateMatchStatus: (matchId: String, newStatus: String) -> Unit,
     onDeleteMatch: (matchId: String) -> Unit,
     onPublishAnnouncement: (title: String, message: String) -> Unit,
+    onProcessUpiRedeem: (redeemId: String, approvePaid: Boolean, note: String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onBack)
@@ -344,6 +345,14 @@ fun AdminPanelScreen(
                         }
                     }
                 }
+            }
+
+            // 1b. UPI Redeem Payout Requests
+            item {
+                AdminUpiRedeemSectionCard(
+                    requests = uiState.adminUpiRedeems,
+                    onProcessRedeem = onProcessUpiRedeem
+                )
             }
 
             // 2. Create Shared Live Match

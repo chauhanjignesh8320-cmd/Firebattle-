@@ -168,6 +168,39 @@ data class JoinedMatchRef(
     @ServerTimestamp val createdAt: Timestamp? = null
 )
 
+@Keep
+@IgnoreExtraProperties
+data class ReferralRewardEntity(
+    @DocumentId val id: String = "",
+    val referrerUid: String = "",
+    val referredUid: String = "",
+    val referredCallsign: String = "",
+    val codeUsed: String = "",
+    val rewardCoins: Int = 50,
+    val claimedByReferrer: Boolean = false,
+    @ServerTimestamp val createdAt: Timestamp? = null
+) {
+    fun timestampMillis(): Long = createdAt?.toDate()?.time ?: System.currentTimeMillis()
+}
+
+@Keep
+@IgnoreExtraProperties
+data class UpiRedeemRequestEntity(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val callsign: String = "",
+    val gmail: String = "",
+    val upiId: String = "",
+    val amountInr: Int = 10,
+    val coinsDeducted: Int = 100,
+    val status: String = "PENDING", // PENDING, PAID, REJECTED
+    val adminNote: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
+) {
+    fun createdAtMillis(): Long = createdAt?.toDate()?.time ?: System.currentTimeMillis()
+}
+
 enum class GearType(
     val title: String,
     val description: String,

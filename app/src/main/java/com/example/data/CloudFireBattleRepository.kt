@@ -117,6 +117,18 @@ class CloudFireBattleRepository(
             .catch { error -> unwrapAndLogError(error, OperationType.LIST, path, userId) }
     }
 
+    fun observeReferralRewards(userId: String): Flow<List<ReferralRewardEntity>> {
+        if (userId.isBlank()) return flowOf(emptyList())
+        val path = "users/$userId/referral_rewards"
+        return db.collection("users").document(userId).collection("referral_rewards")
+            .snapshots()
+            .map { snapshot ->
+                snapshot.toObjects(ReferralRewardEntity::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                    .sortedByDescending { it.createdAt ?: Timestamp(0, 0) }
+            }
+            .catch { error -> unwrapAndLogError(error, OperationType.LIST, path, userId) }
+    }
+
     fun observeEsportMatches(userId: String): Flow<List<EsportMatchEntity>> {
         if (userId.isBlank()) return flowOf(emptyList())
         val path = "matches"
@@ -169,6 +181,34 @@ class CloudFireBattleRepository(
             .catch { error -> unwrapAndLogError(error, OperationType.LIST, path, userId) }
     }
 
+    fun observeMyUpiRedeems(userId: String): Flow<List<UpiRedeemRequestEntity>> {
+        if (userId.isBlank()) return flowOf(emptyList())
+        val path = "upi_redeems"
+        return db.collection("upi_redeems")
+            .whereEqualTo("userId", userId)
+            .snapshots()
+            .map { snapshot ->
+                snapshot.toObjects(UpiRedeemRequestEntity::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                    .sortedByDescending { it.createdAt ?: Timestamp(0, 0) }
+            }
+            .catch { error -> unwrapAndLogError(error, OperationType.LIST, path, userId) }
+    }
+
+    fun observeAllUpiRedeemsForAdmin(userId: String): Flow<List<UpiRedeemRequestEntity>> {
+        if (userId.isBlank()) return flowOf(emptyList())
+        val path = "upi_redeems"
+        return db.collection("upi_redeems")
+            .snapshots()
+            .map { snapshot ->
+                snapshot.toObjects(UpiRedeemRequestEntity::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                    .sortedWith(
+                        compareBy<UpiRedeemRequestEntity> { if (it.status == "PENDING") 0 else 1 }
+                            .thenByDescending { it.createdAt ?: Timestamp(0, 0) }
+                    )
+            }
+            .catch { error -> unwrapAndLogError(error, OperationType.LIST, path, userId) }
+    }
+
     suspend fun ensureUserProfileInitialized(): Result<Unit> {
         val currentUser = auth.currentUser ?: return Result.failure(IllegalStateException("Not authenticated"))
         val uid = currentUser.uid
@@ -179,7 +219,7 @@ class CloudFireBattleRepository(
                 val gmail = (currentUser.email ?: "").trim().lowercase()
                 val rawName = (currentUser.displayName ?: gmail.substringBefore('@')).trim()
                 val callsign = rawName.take(24).let { if (it.length >= 2) it else "FirePlayer" }
-                val suffix = uid.takeLast(4).uppercase().padStart(4, '7')
+                val suffix = uid.takeLast(6).uppercase().padStart(6, '7')
                 val referralCode = "FIRE-$suffix"
 
                 val profileMap = mapOf(
@@ -220,10 +260,37 @@ class CloudFireBattleRepository(
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
 
+                val referralCodeMap = mapOf(
+                    "code" to referralCode,
+                    "ownerUid" to uid,
+                    "ownerCallsign" to callsign,
+                    "visible" to true,
+                    "createdAt" to FieldValue.serverTimestamp()
+                )
+
                 val batch = db.batch()
                 batch.set(userRef, profileMap)
                 batch.set(db.collection("leaderboard").document(uid), leaderboardMap)
+                batch.set(db.collection("referral_codes").document(referralCode), referralCodeMap)
                 batch.commit().await()
+            } else {
+                val existingCode = (existing.getString("referralCode") ?: "").trim().uppercase()
+                val callsign = (existing.getString("callsign") ?: "FirePlayer").trim().take(24)
+                    .let { if (it.length >= 2) it else "FirePlayer" }
+                if (existingCode.length in 4..24) {
+                    val codeRef = db.collection("referral_codes").document(existingCode)
+                    if (!codeRef.get().await().exists()) {
+                        codeRef.set(
+                            mapOf(
+                                "code" to existingCode,
+                                "ownerUid" to uid,
+                                "ownerCallsign" to callsign,
+                                "visible" to true,
+                                "createdAt" to FieldValue.serverTimestamp()
+                            )
+                        ).await()
+                    }
+                }
             }
             Result.success(Unit)
         } catch (e: CancellationException) {
@@ -329,10 +396,10 @@ class CloudFireBattleRepository(
         }
     }
 
-    suspend fun claimReferralBonus(inviteCode: String): Result<Int> {
-        val cleaned = inviteCode.trim().uppercase()
-        if (cleaned.length < 4 || cleaned.length > 20) {
-            return Result.failure(IllegalArgumentException("Enter a valid invite code (e.g. FIRE2026)"))
+    suspend fun claimReferralBonus(inviteInput: String): Result<Int> {
+        val cleaned = extractReferralCode(inviteInput)
+        if (!cleaned.matches(Regex("^[A-Z0-9_-]{4,24}$"))) {
+            return Result.failure(IllegalArgumentException("Enter a valid referral code or paste a referral link"))
         }
         return try {
             val uid = requireUserId()
@@ -342,13 +409,34 @@ class CloudFireBattleRepository(
                 ?: return Result.failure(IllegalStateException("Profile missing"))
 
             if (profile.referralClaimed) {
-                return Result.failure(IllegalStateException("Welcome referral bonus already claimed"))
+                return Result.failure(IllegalStateException("Referral bonus already claimed"))
             }
-            val bonus = 200
-            val newCoins = profile.coins + bonus
-            val newTotalEarned = profile.totalCoinsEarned + bonus
+            if (cleaned == profile.referralCode.trim().uppercase()) {
+                return Result.failure(IllegalArgumentException("You cannot redeem your own referral link"))
+            }
+
+            val codeSnap = db.collection("referral_codes").document(cleaned).get().await()
+            if (!codeSnap.exists()) {
+                return Result.failure(IllegalArgumentException("Referral code '$cleaned' not found"))
+            }
+            val referrerUid = (codeSnap.getString("ownerUid") ?: "").trim()
+            if (referrerUid.isBlank()) {
+                return Result.failure(IllegalArgumentException("Invalid referral code"))
+            }
+            if (referrerUid == uid) {
+                return Result.failure(IllegalArgumentException("You cannot redeem your own referral link"))
+            }
+
+            val rewardCoins = REFERRAL_REWARD_COINS
+            val newCoins = profile.coins + rewardCoins
+            val newTotalEarned = profile.totalCoinsEarned + rewardCoins
             val txRef = userRef.collection("transactions").document()
             val lbRef = db.collection("leaderboard").document(uid)
+            val referrerRewardRef = db.collection("users")
+                .document(referrerUid)
+                .collection("referral_rewards")
+                .document(uid)
+            val safeCallsign = profile.callsign.trim().take(24).let { if (it.length >= 2) it else "FirePlayer" }
 
             val batch = db.batch()
             batch.update(
@@ -365,7 +453,7 @@ class CloudFireBattleRepository(
                 mapOf(
                     "userId" to uid,
                     "title" to "Referral Bonus ($cleaned)",
-                    "amount" to bonus,
+                    "amount" to rewardCoins,
                     "earn" to true,
                     "createdAt" to FieldValue.serverTimestamp()
                 )
@@ -377,8 +465,77 @@ class CloudFireBattleRepository(
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
             )
+            batch.set(
+                referrerRewardRef,
+                mapOf(
+                    "referrerUid" to referrerUid,
+                    "referredUid" to uid,
+                    "referredCallsign" to safeCallsign,
+                    "codeUsed" to cleaned,
+                    "rewardCoins" to rewardCoins,
+                    "claimedByReferrer" to false,
+                    "createdAt" to FieldValue.serverTimestamp()
+                )
+            )
             batch.commit().await()
-            Result.success(bonus)
+            Result.success(rewardCoins)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, "users/${auth.currentUser?.uid ?: "unknown"}")
+            Result.failure(e)
+        }
+    }
+
+    suspend fun claimPendingReferralRewards(rewards: List<ReferralRewardEntity>): Result<Int> {
+        val pending = rewards.filter { !it.claimedByReferrer && it.referredUid.isNotBlank() }.take(10)
+        if (pending.isEmpty()) return Result.success(0)
+
+        return try {
+            val uid = requireUserId()
+            val userRef = db.collection("users").document(uid)
+            val profile = userRef.get().await().toObject(PlayerProfile::class.java)
+                ?: return Result.failure(IllegalStateException("Profile missing"))
+
+            val totalGain = pending.size * REFERRAL_REWARD_COINS
+            val newCoins = profile.coins + totalGain
+            val newTotalEarned = profile.totalCoinsEarned + totalGain
+            val lbRef = db.collection("leaderboard").document(uid)
+
+            val batch = db.batch()
+            batch.update(
+                userRef,
+                mapOf(
+                    "coins" to newCoins,
+                    "totalCoinsEarned" to newTotalEarned,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            )
+            batch.update(
+                lbRef,
+                mapOf(
+                    "totalCoinsEarned" to newTotalEarned,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            )
+            pending.forEach { reward ->
+                val rewardRef = userRef.collection("referral_rewards").document(reward.referredUid)
+                batch.update(rewardRef, mapOf("claimedByReferrer" to true))
+                val txRef = userRef.collection("transactions").document()
+                val friendName = reward.referredCallsign.ifBlank { "Friend" }
+                batch.set(
+                    txRef,
+                    mapOf(
+                        "userId" to uid,
+                        "title" to "Refer Reward ($friendName)",
+                        "amount" to REFERRAL_REWARD_COINS,
+                        "earn" to true,
+                        "createdAt" to FieldValue.serverTimestamp()
+                    )
+                )
+            }
+            batch.commit().await()
+            Result.success(totalGain)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -804,7 +961,178 @@ class CloudFireBattleRepository(
         }
     }
 
+    suspend fun submitUpiRedeem(upiId: String, amountInr: Int): Result<Int> {
+        if (amountInr !in UPI_REDEEM_AMOUNTS_INR) {
+            return Result.failure(IllegalArgumentException("Select a valid UPI redeem amount (₹10 to ₹1,000)"))
+        }
+        val cleanUpi = upiId.trim().lowercase()
+        if (!isValidUpiId(cleanUpi)) {
+            return Result.failure(IllegalArgumentException("Enter a valid UPI ID (e.g. name@upi or mobile@ybl)"))
+        }
+        val coinsRequired = coinsForRupees(amountInr)
+
+        return try {
+            val uid = requireUserId()
+            val userRef = db.collection("users").document(uid)
+            val profile = userRef.get().await().toObject(PlayerProfile::class.java)
+                ?: return Result.failure(IllegalStateException("Profile missing"))
+
+            if (profile.coins < coinsRequired) {
+                return Result.failure(
+                    IllegalStateException("Need $coinsRequired Coins for ₹$amountInr (you have ${profile.coins} Coins)")
+                )
+            }
+
+            val safeCallsign = profile.callsign.trim().take(24).let { if (it.length >= 2) it else "FirePlayer" }
+            val safeGmail = profile.gmail.trim().lowercase().take(120)
+            val redeemRef = db.collection("upi_redeems").document()
+            val txRef = userRef.collection("transactions").document()
+
+            val batch = db.batch()
+            batch.update(
+                userRef,
+                mapOf(
+                    "coins" to profile.coins - coinsRequired,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            )
+            batch.set(
+                txRef,
+                mapOf(
+                    "userId" to uid,
+                    "title" to "UPI Redeem ₹$amountInr ($cleanUpi)",
+                    "amount" to coinsRequired,
+                    "earn" to false,
+                    "createdAt" to FieldValue.serverTimestamp()
+                )
+            )
+            batch.set(
+                redeemRef,
+                mapOf(
+                    "userId" to uid,
+                    "callsign" to safeCallsign,
+                    "gmail" to safeGmail,
+                    "upiId" to cleanUpi,
+                    "amountInr" to amountInr,
+                    "coinsDeducted" to coinsRequired,
+                    "status" to "PENDING",
+                    "adminNote" to "",
+                    "createdAt" to FieldValue.serverTimestamp(),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            )
+            batch.commit().await()
+            Result.success(amountInr)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, "upi_redeems")
+            Result.failure(e)
+        }
+    }
+
+    suspend fun adminProcessUpiRedeem(
+        redeemId: String,
+        approvePaid: Boolean,
+        note: String
+    ): Result<Unit> {
+        return try {
+            requireUserId()
+            val redeemRef = db.collection("upi_redeems").document(redeemId)
+            val req = redeemRef.get().await().toObject(UpiRedeemRequestEntity::class.java)
+                ?: return Result.failure(IllegalArgumentException("Redeem request not found"))
+
+            if (req.status != "PENDING") {
+                return Result.failure(IllegalStateException("Request already marked ${req.status}"))
+            }
+
+            val cleanNote = note.trim().take(120).ifEmpty {
+                if (approvePaid) "Paid via UPI" else "Rejected • Coins Refunded"
+            }
+
+            if (approvePaid) {
+                redeemRef.update(
+                    mapOf(
+                        "status" to "PAID",
+                        "adminNote" to cleanNote,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            } else {
+                val targetRef = db.collection("users").document(req.userId)
+                val targetProfile = targetRef.get().await().toObject(PlayerProfile::class.java)
+                    ?: return Result.failure(IllegalStateException("Player profile missing"))
+                val refundedCoins = (targetProfile.coins + req.coinsDeducted).coerceAtMost(10_000_000)
+                val txRef = targetRef.collection("transactions").document()
+
+                val batch = db.batch()
+                batch.update(
+                    redeemRef,
+                    mapOf(
+                        "status" to "REJECTED",
+                        "adminNote" to cleanNote,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                )
+                batch.update(
+                    targetRef,
+                    mapOf(
+                        "coins" to refundedCoins,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                )
+                batch.set(
+                    txRef,
+                    mapOf(
+                        "userId" to req.userId,
+                        "title" to "UPI Refund ₹${req.amountInr}",
+                        "amount" to req.coinsDeducted,
+                        "earn" to true,
+                        "createdAt" to FieldValue.serverTimestamp()
+                    )
+                )
+                batch.commit().await()
+            }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, "upi_redeems/$redeemId")
+            Result.failure(e)
+        }
+    }
+
     companion object {
+        const val REFERRAL_REWARD_COINS = 50
+        const val COINS_PER_RUPEE = 10
+        val UPI_REDEEM_AMOUNTS_INR = listOf(10, 50, 100, 200, 300, 500, 1000)
+        private val UPI_ID_REGEX = Regex("^[a-zA-Z0-9._\\-]{2,48}@[a-zA-Z0-9.\\-]{2,20}$")
+
+        fun coinsForRupees(amountInr: Int): Int = amountInr * COINS_PER_RUPEE
+
+        fun formatInrFromCoins(coins: Int): String {
+            val safeCoins = coins.coerceAtLeast(0)
+            val whole = safeCoins / COINS_PER_RUPEE
+            val decimal = safeCoins % COINS_PER_RUPEE
+            return if (decimal == 0) "₹$whole" else "₹$whole.$decimal"
+        }
+
+        fun isValidUpiId(upiId: String): Boolean {
+            val clean = upiId.trim()
+            return clean.length in 5..64 && UPI_ID_REGEX.matches(clean)
+        }
+
+        fun buildReferralLink(referralCode: String): String =
+            "firebattle://invite?code=${referralCode.trim().uppercase()}"
+
+        fun extractReferralCode(rawInput: String): String {
+            val trimmed = rawInput.trim()
+            if (trimmed.isEmpty()) return ""
+            val codeParamMatch = Regex("[?&]code=([A-Za-z0-9_-]+)").find(trimmed)
+            val candidate = codeParamMatch?.groupValues?.getOrNull(1) ?: trimmed
+            return candidate.trim().uppercase()
+        }
+
         val DEFAULT_MODE_CONFIGS: List<ArenaModeConfigEntity> = ArenaMode.entries.map { mode ->
             ArenaModeConfigEntity(
                 modeId = mode.id,

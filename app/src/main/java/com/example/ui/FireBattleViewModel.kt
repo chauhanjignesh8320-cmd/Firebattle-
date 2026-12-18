@@ -12,6 +12,8 @@ import com.example.data.EsportMatchEntity
 import com.example.data.LeaderboardEntry
 import com.example.data.MatchRecordEntity
 import com.example.data.PlayerProfile
+import com.example.data.ReferralRewardEntity
+import com.example.data.UpiRedeemRequestEntity
 import com.example.model.ArenaMode
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
@@ -45,8 +47,20 @@ data class FireBattleUiState(
     val skins: List<ArmoryItemEntity> = CloudFireBattleRepository.DEFAULT_SKINS,
     val transactions: List<CoinTransactionEntity> = emptyList(),
     val matchRecords: List<MatchRecordEntity> = emptyList(),
+    val referralRewards: List<ReferralRewardEntity> = emptyList(),
+    val upiRedeems: List<UpiRedeemRequestEntity> = emptyList(),
+    val adminUpiRedeems: List<UpiRedeemRequestEntity> = emptyList(),
     val selectedMode: ArenaMode = ArenaMode.SKIRMISH
 ) {
+    val referralLink: String
+        get() = CloudFireBattleRepository.buildReferralLink(profile.referralCode)
+
+    val totalReferralsCount: Int
+        get() = referralRewards.size
+
+    val referralCoinsEarned: Int
+        get() = referralRewards.sumOf { it.rewardCoins }
+
     val unreadNotificationsCount: Int
         get() = notifications.count { it.createdAtMillis() > profile.lastNotificationsReadAtMs }
 
@@ -96,6 +110,11 @@ class FireBattleViewModel(
         else flowOf(emptyList())
     }
 
+    private val adminUpiRedeemsFlow: Flow<List<UpiRedeemRequestEntity>> = isAdminFlow.flatMapLatest { admin ->
+        if (admin) repository.observeAllUpiRedeemsForAdmin(currentUserId)
+        else flowOf(emptyList())
+    }
+
     private val corePlayerFlow = combine(
         repository.observeProfile(currentUserId),
         repository.observeTransactions(currentUserId),
@@ -116,10 +135,19 @@ class FireBattleViewModel(
         SharedArenaBundle(matches, notifications, leaderboard, adminPlayers, mode)
     }
 
+    private val rewardsAndRedeemsFlow = combine(
+        repository.observeReferralRewards(currentUserId),
+        repository.observeMyUpiRedeems(currentUserId),
+        adminUpiRedeemsFlow
+    ) { referralRewards, myRedeems, adminRedeems ->
+        Triple(referralRewards, myRedeems, adminRedeems)
+    }
+
     val uiState: StateFlow<FireBattleUiState> = combine(
         corePlayerFlow,
-        sharedArenaFlow
-    ) { core, shared ->
+        sharedArenaFlow,
+        rewardsAndRedeemsFlow
+    ) { core, shared, rewardsTriple ->
         FireBattleUiState(
             isLoading = core.profile == null,
             errorMessage = null,
@@ -134,6 +162,9 @@ class FireBattleViewModel(
             skins = CloudFireBattleRepository.DEFAULT_SKINS,
             transactions = core.transactions,
             matchRecords = core.records,
+            referralRewards = rewardsTriple.first,
+            upiRedeems = rewardsTriple.second,
+            adminUpiRedeems = rewardsTriple.third,
             selectedMode = shared.mode
         )
     }.catch { error ->
@@ -155,12 +186,36 @@ class FireBattleViewModel(
         initialValue = FireBattleUiState(isLoading = true)
     )
 
+    private val claimedInSessionIds = mutableSetOf<String>()
+
     init {
         viewModelScope.launch {
             repository.ensureUserProfileInitialized()
                 .onFailure { err ->
                     _snackbarEvents.emit(err.message ?: "Could not initialize profile")
                 }
+        }
+        viewModelScope.launch {
+            uiState.collect { state ->
+                if (!state.isLoading && state.profile.userId == currentUserId) {
+                    val pending = state.referralRewards.filter {
+                        !it.claimedByReferrer && it.referredUid !in claimedInSessionIds
+                    }
+                    if (pending.isNotEmpty()) {
+                        pending.forEach { claimedInSessionIds.add(it.referredUid) }
+                        repository.claimPendingReferralRewards(pending)
+                            .onSuccess { gained ->
+                                if (gained > 0) {
+                                    _snackbarEvents.emit("Referral Reward! +$gained Coins credited to your wallet")
+                                }
+                            }
+                            .onFailure { err ->
+                                pending.forEach { claimedInSessionIds.remove(it.referredUid) }
+                                Log.w(TAG, "Auto-claim referral rewards deferred: ${err.message}")
+                            }
+                    }
+                }
+            }
         }
     }
 
@@ -176,6 +231,19 @@ class FireBattleViewModel(
                 }
                 .onFailure { err ->
                     _snackbarEvents.emit(err.message ?: "Unable to redeem code")
+                }
+        }
+    }
+
+    fun submitUpiRedeem(upiId: String, amountInr: Int) {
+        viewModelScope.launch {
+            repository.submitUpiRedeem(upiId, amountInr)
+                .onSuccess { inr ->
+                    val coins = CloudFireBattleRepository.coinsForRupees(inr)
+                    _snackbarEvents.emit("UPI Redeem submitted! ₹$inr ($coins Coins)")
+                }
+                .onFailure { err ->
+                    _snackbarEvents.emit(err.message ?: "UPI redeem failed")
                 }
         }
     }
@@ -319,6 +387,20 @@ class FireBattleViewModel(
             repository.adminPublishAnnouncement(title, message)
                 .onSuccess { _snackbarEvents.emit("Announcement sent to all players!") }
                 .onFailure { err -> _snackbarEvents.emit(err.message ?: "Failed to send announcement") }
+        }
+    }
+
+    fun adminProcessUpiRedeem(redeemId: String, approvePaid: Boolean, note: String = "") {
+        viewModelScope.launch {
+            repository.adminProcessUpiRedeem(redeemId, approvePaid, note)
+                .onSuccess {
+                    _snackbarEvents.emit(
+                        if (approvePaid) "UPI Redeem marked PAID!" else "UPI Redeem rejected & Coins refunded!"
+                    )
+                }
+                .onFailure { err ->
+                    _snackbarEvents.emit(err.message ?: "Failed to update UPI redeem")
+                }
         }
     }
 
