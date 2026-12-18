@@ -133,6 +133,15 @@ fun BattleHubScreen(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
+                            if (profile.gameUid.isNotBlank()) {
+                                Text(
+                                    text = "UID: ${profile.gameUid}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = FireCoinGold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
 

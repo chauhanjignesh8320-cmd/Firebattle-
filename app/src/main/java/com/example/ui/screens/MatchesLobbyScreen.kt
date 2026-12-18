@@ -119,9 +119,13 @@ fun MatchesLobbyScreen(
                                 color = TextPrimary
                             )
                             Text(
-                                text = "Join with virtual FireCoins & play arena",
+                                text = if (uiState.profile.gameUid.isNotBlank()) {
+                                    "Joining as UID: ${uiState.profile.gameUid} (${uiState.profile.callsign})"
+                                } else {
+                                    "Join with virtual FireCoins & play arena"
+                                },
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = TextSecondary
+                                color = if (uiState.profile.gameUid.isNotBlank()) FireCoinGold else TextSecondary
                             )
                         }
                     }

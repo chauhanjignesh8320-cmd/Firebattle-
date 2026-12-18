@@ -2,6 +2,7 @@ package com.example.data
 
 import com.example.model.ArenaMode
 import com.example.model.EsportCategory
+import java.security.MessageDigest
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filterNotNull
 
@@ -563,6 +564,116 @@ class FireBattleRepository(private val dao: FireBattleDao) {
         }
         val profile = dao.getProfileOnce() ?: return Result.failure(IllegalStateException("Profile missing"))
         dao.updateProfile(profile.copy(callsign = cleaned))
+        return Result.success(Unit)
+    }
+
+    private fun hashPassword(raw: String): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest(raw.toByteArray(Charsets.UTF_8))
+        return digest.joinToString("") { "%02x".format(it) }
+    }
+
+    private fun isValidEmail(email: String): Boolean {
+        val atIdx = email.indexOf('@')
+        val dotIdx = email.lastIndexOf('.')
+        return atIdx > 0 && dotIdx > atIdx + 1 && dotIdx < email.length - 1 && !email.contains(' ')
+    }
+
+    suspend fun loginOrRegisterPlayer(
+        callsign: String,
+        gmail: String,
+        gameUid: String,
+        password: String,
+        isRegisterMode: Boolean
+    ): Result<String> {
+        val cleanGmail = gmail.trim().lowercase()
+        val cleanUid = gameUid.trim().filter { it.isLetterOrDigit() }
+        val cleanCallsign = callsign.trim().take(16)
+
+        if (!isValidEmail(cleanGmail)) {
+            return Result.failure(IllegalArgumentException("Enter a valid Gmail ID (e.g. name@gmail.com)"))
+        }
+        if (cleanUid.length < 5 || cleanUid.length > 15) {
+            return Result.failure(IllegalArgumentException("Game UID must be 5–15 digits or characters"))
+        }
+        if (password.length < 4) {
+            return Result.failure(IllegalArgumentException("Password must be at least 4 characters"))
+        }
+
+        val profile = dao.getProfileOnce() ?: return Result.failure(IllegalStateException("Profile missing"))
+        val hashed = hashPassword(password)
+
+        if (!isRegisterMode && profile.gmail.isNotBlank() && profile.passwordHash.isNotBlank()) {
+            if (profile.gmail.equals(cleanGmail, ignoreCase = true) && profile.passwordHash != hashed) {
+                return Result.failure(IllegalArgumentException("Incorrect password for $cleanGmail"))
+            }
+        }
+
+        val finalCallsign = when {
+            cleanCallsign.length >= 3 -> cleanCallsign
+            profile.callsign.length >= 3 -> profile.callsign
+            else -> cleanGmail.substringBefore('@').take(14).ifBlank { "FireBattle" }
+        }
+
+        val referralSuffix = cleanUid.takeLast(4).uppercase().padStart(4, '7')
+        val nextReferralCode = if (profile.referralCode == "FIRE-7721") "FIRE-$referralSuffix" else profile.referralCode
+
+        dao.updateProfile(
+            profile.copy(
+                callsign = finalCallsign,
+                gmail = cleanGmail,
+                gameUid = cleanUid,
+                passwordHash = hashed,
+                isLoggedIn = true,
+                referralCode = nextReferralCode
+            )
+        )
+        return Result.success("Welcome $finalCallsign (UID: $cleanUid)!")
+    }
+
+    suspend fun continueAsGuest(): Result<Unit> {
+        val profile = dao.getProfileOnce() ?: return Result.failure(IllegalStateException("Profile missing"))
+        dao.updateProfile(
+            profile.copy(
+                callsign = profile.callsign.ifBlank { "FireBattle" },
+                isLoggedIn = true
+            )
+        )
+        return Result.success(Unit)
+    }
+
+    suspend fun updatePlayerIdentity(
+        callsign: String,
+        gmail: String,
+        gameUid: String
+    ): Result<Unit> {
+        val cleanCallsign = callsign.trim().take(16)
+        val cleanGmail = gmail.trim().lowercase()
+        val cleanUid = gameUid.trim().filter { it.isLetterOrDigit() }
+
+        if (cleanCallsign.length < 3) {
+            return Result.failure(IllegalArgumentException("In-Game Name must be at least 3 characters"))
+        }
+        if (cleanGmail.isNotEmpty() && !isValidEmail(cleanGmail)) {
+            return Result.failure(IllegalArgumentException("Enter a valid Gmail address"))
+        }
+        if (cleanUid.isNotEmpty() && (cleanUid.length < 5 || cleanUid.length > 15)) {
+            return Result.failure(IllegalArgumentException("Game UID must be 5–15 characters"))
+        }
+
+        val profile = dao.getProfileOnce() ?: return Result.failure(IllegalStateException("Profile missing"))
+        dao.updateProfile(
+            profile.copy(
+                callsign = cleanCallsign,
+                gmail = cleanGmail,
+                gameUid = cleanUid
+            )
+        )
+        return Result.success(Unit)
+    }
+
+    suspend fun logoutAccount(): Result<Unit> {
+        val profile = dao.getProfileOnce() ?: return Result.failure(IllegalStateException("Profile missing"))
+        dao.updateProfile(profile.copy(isLoggedIn = false))
         return Result.success(Unit)
     }
 

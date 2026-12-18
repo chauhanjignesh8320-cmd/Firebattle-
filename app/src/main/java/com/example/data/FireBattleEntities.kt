@@ -7,6 +7,10 @@ import androidx.room.PrimaryKey
 data class PlayerProfile(
     @PrimaryKey val id: Int = 1,
     val callsign: String = "FireBattle",
+    val gmail: String = "",
+    val gameUid: String = "",
+    val passwordHash: String = "",
+    val isLoggedIn: Boolean = false,
     val coins: Int = 350,
     val totalCoinsEarned: Int = 350,
     val xp: Int = 0,

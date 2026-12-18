@@ -21,12 +21,18 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.AdminPanelSettings
+import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.MonetizationOn
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Upgrade
 import androidx.compose.material3.AlertDialog
@@ -39,6 +45,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -55,14 +62,18 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.GearType
 import com.example.ui.FireBattleUiState
 import com.example.ui.theme.CyanPulse
+import com.example.ui.theme.EmberRed
 import com.example.ui.theme.EmeraldSafe
 import com.example.ui.theme.FireCoinGold
 import com.example.ui.theme.FlameOrange
@@ -81,12 +92,14 @@ fun ProfileScreen(
     upgradeCostProvider: (Int) -> Int,
     onUpgradeGear: (GearType) -> Unit,
     onUnlockOrEquipSkin: (String) -> Unit,
-    onUpdateCallsign: (String) -> Unit,
+    onUpdateIdentity: (callsign: String, gmail: String, gameUid: String) -> Unit,
+    onLogout: () -> Unit,
     onOpenAdmin: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val profile = uiState.profile
-    var showRenameDialog by remember { mutableStateOf(false) }
+    val clipboardManager = LocalClipboardManager.current
+    var showEditIdentityDialog by remember { mutableStateOf(false) }
 
     Box(
         modifier = modifier.fillMaxSize(),
@@ -130,10 +143,10 @@ fun ProfileScreen(
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(profile.callsign, style = MaterialTheme.typography.titleLarge, color = TextPrimary)
                                         IconButton(
-                                            onClick = { showRenameDialog = true },
+                                            onClick = { showEditIdentityDialog = true },
                                             modifier = Modifier.testTag("edit_callsign_button")
                                         ) {
-                                            Icon(Icons.Default.Edit, contentDescription = "Edit callsign", tint = TextSecondary, modifier = Modifier.size(18.dp))
+                                            Icon(Icons.Default.Edit, contentDescription = "Edit account", tint = TextSecondary, modifier = Modifier.size(18.dp))
                                         }
                                     }
                                     Text("Lv.${profile.rankLevel} • ${profile.rankTitle}", style = MaterialTheme.typography.labelMedium, color = MoltenAmber)
@@ -155,6 +168,57 @@ fun ProfileScreen(
                             }
                         }
 
+                        // Gmail & Game UID Identity Box
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = ObsidianElevated,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Icon(Icons.Default.Email, contentDescription = null, tint = FlameOrange, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text("Gmail ID", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                                        Text(
+                                            text = profile.gmail.ifBlank { "Not linked — tap Edit to add" },
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = if (profile.gmail.isBlank()) TextMuted else TextPrimary
+                                        )
+                                    }
+                                }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Icon(Icons.Default.Badge, contentDescription = null, tint = FireCoinGold, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text("Game UID", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                                        Text(
+                                            text = profile.gameUid.ifBlank { "Not set — tap Edit to add" },
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = if (profile.gameUid.isBlank()) TextMuted else FireCoinGold
+                                        )
+                                    }
+                                    if (profile.gameUid.isNotBlank()) {
+                                        IconButton(
+                                            onClick = { clipboardManager.setText(AnnotatedString(profile.gameUid)) },
+                                            modifier = Modifier.testTag("copy_game_uid_button")
+                                        ) {
+                                            Icon(Icons.Default.ContentCopy, contentDescription = "Copy Game UID", tint = CyanPulse, modifier = Modifier.size(18.dp))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
                         LinearProgressIndicator(
                             progress = { ((profile.xp % 250) / 250f).coerceIn(0.05f, 1f) },
                             modifier = Modifier
@@ -165,16 +229,34 @@ fun ProfileScreen(
                             trackColor = ObsidianElevated
                         )
 
-                        FilledTonalButton(
-                            onClick = onOpenAdmin,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp)
-                                .testTag("profile_open_admin_button")
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(Icons.Default.AdminPanelSettings, contentDescription = null)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Admin Control Panel (PIN Protected)")
+                            FilledTonalButton(
+                                onClick = onOpenAdmin,
+                                modifier = Modifier
+                                    .weight(1.3f)
+                                    .height(48.dp)
+                                    .testTag("profile_open_admin_button")
+                            ) {
+                                Icon(Icons.Default.AdminPanelSettings, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Admin Panel", maxLines = 1)
+                            }
+                            OutlinedButton(
+                                onClick = onLogout,
+                                border = BorderStroke(1.dp, EmberRed.copy(alpha = 0.7f)),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = EmberRed),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .testTag("profile_logout_button")
+                            ) {
+                                Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Logout", maxLines = 1)
+                            }
                         }
                     }
                 }
@@ -343,26 +425,50 @@ fun ProfileScreen(
         }
     }
 
-    if (showRenameDialog) {
-        var draft by remember(profile.callsign) { mutableStateOf(profile.callsign) }
+    if (showEditIdentityDialog) {
+        var draftCallsign by remember(profile.callsign) { mutableStateOf(profile.callsign) }
+        var draftGmail by remember(profile.gmail) { mutableStateOf(profile.gmail) }
+        var draftUid by remember(profile.gameUid) { mutableStateOf(profile.gameUid) }
+
         AlertDialog(
-            onDismissRequest = { showRenameDialog = false },
+            onDismissRequest = { showEditIdentityDialog = false },
             containerColor = ObsidianCard,
-            title = { Text("Striker Callsign", color = TextPrimary) },
+            title = { Text("Edit Player Account", color = TextPrimary) },
             text = {
-                OutlinedTextField(
-                    value = draft,
-                    onValueChange = { if (it.length <= 16) draft = it },
-                    label = { Text("Callsign (3-16 chars)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = draftCallsign,
+                        onValueChange = { if (it.length <= 16) draftCallsign = it },
+                        label = { Text("In-Game Name (3-16 chars)") },
+                        leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = draftGmail,
+                        onValueChange = { draftGmail = it },
+                        label = { Text("Gmail ID") },
+                        leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = draftUid,
+                        onValueChange = { draftUid = it.filter { c -> c.isLetterOrDigit() }.take(15) },
+                        label = { Text("Game UID (5-15 chars)") },
+                        leadingIcon = { Icon(Icons.Default.Badge, contentDescription = null) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             },
             confirmButton = {
                 Button(
                     onClick = {
-                        onUpdateCallsign(draft)
-                        showRenameDialog = false
+                        onUpdateIdentity(draftCallsign, draftGmail, draftUid)
+                        showEditIdentityDialog = false
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = FlameOrange, contentColor = ObsidianBg)
                 ) {
@@ -370,7 +476,7 @@ fun ProfileScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showRenameDialog = false }) {
+                TextButton(onClick = { showEditIdentityDialog = false }) {
                     Text("Cancel")
                 }
             }

@@ -6,6 +6,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,6 +35,7 @@ import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -55,6 +57,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -77,6 +80,7 @@ import com.example.ui.FireBattleViewModel
 import com.example.ui.screens.AdminPanelScreen
 import com.example.ui.screens.BattleHubScreen
 import com.example.ui.screens.HistoryScreen
+import com.example.ui.screens.LoginScreen
 import com.example.ui.screens.MatchesLobbyScreen
 import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.ReferScreen
@@ -192,6 +196,27 @@ fun FireBattleApp(
         viewModel.snackbarEvents.collect { message ->
             snackbarHostState.showSnackbar(message)
         }
+    }
+
+    if (uiState.isLoading) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color(0xFF111422)),
+            contentAlignment = Alignment.Center
+        ) {
+            CircularProgressIndicator(color = FlameOrange)
+        }
+        return
+    }
+
+    if (!uiState.profile.isLoggedIn) {
+        LoginScreen(
+            existingProfile = uiState.profile,
+            onSubmitLogin = viewModel::loginOrRegister,
+            onContinueAsGuest = viewModel::continueAsGuest
+        )
+        return
     }
 
     BoxWithConstraints(
@@ -345,7 +370,8 @@ fun FireBattleApp(
                             upgradeCostProvider = viewModel::gearUpgradeCost,
                             onUpgradeGear = viewModel::upgradeGear,
                             onUnlockOrEquipSkin = viewModel::unlockOrEquipSkin,
-                            onUpdateCallsign = viewModel::updateCallsign,
+                            onUpdateIdentity = viewModel::updatePlayerIdentity,
+                            onLogout = viewModel::logoutAccount,
                             onOpenAdmin = {
                                 pinInput = ""
                                 pinError = false

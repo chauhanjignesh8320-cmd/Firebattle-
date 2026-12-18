@@ -239,6 +239,41 @@ class FireBattleViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
+    fun loginOrRegister(
+        callsign: String,
+        gmail: String,
+        gameUid: String,
+        password: String,
+        isRegisterMode: Boolean,
+        onError: (String) -> Unit
+    ) {
+        viewModelScope.launch {
+            repository.loginOrRegisterPlayer(callsign, gmail, gameUid, password, isRegisterMode)
+                .onSuccess { msg -> _snackbarEvents.emit(msg) }
+                .onFailure { err -> onError(err.message ?: "Login failed") }
+        }
+    }
+
+    fun continueAsGuest() {
+        viewModelScope.launch {
+            repository.continueAsGuest()
+        }
+    }
+
+    fun updatePlayerIdentity(callsign: String, gmail: String, gameUid: String) {
+        viewModelScope.launch {
+            repository.updatePlayerIdentity(callsign, gmail, gameUid)
+                .onSuccess { _snackbarEvents.emit("Account & Game UID updated!") }
+                .onFailure { err -> _snackbarEvents.emit(err.message ?: "Invalid account details") }
+        }
+    }
+
+    fun logoutAccount() {
+        viewModelScope.launch {
+            repository.logoutAccount()
+        }
+    }
+
     fun startArenaMatch(mode: ArenaMode, waiveFee: Boolean = false, onAllowed: () -> Unit) {
         viewModelScope.launch {
             _activeMatchResult.value = null

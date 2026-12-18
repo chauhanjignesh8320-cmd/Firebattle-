@@ -186,6 +186,11 @@ fun AdminPanelScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Text("Coin Wallet Control", style = MaterialTheme.typography.titleLarge, color = FireCoinGold)
+                        Text(
+                            text = "Player: ${uiState.profile.callsign} • UID: ${uiState.profile.gameUid.ifBlank { "Guest" }} • ${uiState.profile.gmail.ifBlank { "No Gmail" }}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = CyanPulse
+                        )
 
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf(100, 500, 1000).forEach { preset ->
