@@ -25,9 +25,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -36,6 +38,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -84,10 +87,12 @@ fun BattleHubScreen(
     onOpenWallet: () -> Unit,
     onOpenAdmin: () -> Unit,
     onMarkNotificationsRead: () -> Unit,
+    onUpdateIdentity: (callsign: String, gmail: String, gameUid: String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val profile = uiState.profile
     var showNotifications by remember { mutableStateOf(false) }
+    var showGameUidDialog by remember { mutableStateOf(false) }
 
     Box(
         modifier = modifier.fillMaxSize(),
@@ -244,6 +249,46 @@ fun BattleHubScreen(
                 }
             }
 
+            if (profile.gameUid.isBlank()) {
+                item {
+                    Card(
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = ObsidianCard),
+                        border = BorderStroke(1.dp, FireCoinGold.copy(alpha = 0.65f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Set Your Game UID",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = FireCoinGold
+                                )
+                                Text(
+                                    text = "Add your Game UID to join live Coin matches",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = TextSecondary
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Button(
+                                onClick = { showGameUidDialog = true },
+                                colors = ButtonDefaults.buttonColors(containerColor = BrandOrange, contentColor = Color.White),
+                                modifier = Modifier.testTag("home_set_uid_button")
+                            ) {
+                                Text("Add UID")
+                            }
+                        }
+                    }
+                }
+            }
+
             // 3 White Status Cards: Upcoming, Ongoing, Completed
             item {
                 Row(
@@ -358,6 +403,57 @@ fun BattleHubScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = BrandOrange, contentColor = Color.White)
                 ) {
                     Text("Close")
+                }
+            }
+        )
+    }
+
+    if (showGameUidDialog) {
+        var draftCallsign by remember(profile.callsign) { mutableStateOf(profile.callsign) }
+        var draftUid by remember(profile.gameUid) { mutableStateOf(profile.gameUid) }
+        AlertDialog(
+            onDismissRequest = { showGameUidDialog = false },
+            containerColor = ObsidianCard,
+            title = { Text("Link Game UID", color = TextPrimary) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Gmail: ${profile.gmail}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = FireCoinGold
+                    )
+                    OutlinedTextField(
+                        value = draftCallsign,
+                        onValueChange = { if (it.length <= 24) draftCallsign = it },
+                        label = { Text("In-Game Name") },
+                        leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = draftUid,
+                        onValueChange = { draftUid = it.filter { ch -> ch.isLetterOrDigit() }.take(15) },
+                        label = { Text("Game UID (5–15 chars)") },
+                        leadingIcon = { Icon(Icons.Default.Badge, contentDescription = null) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onUpdateIdentity(draftCallsign, profile.gmail, draftUid)
+                        showGameUidDialog = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = BrandOrange, contentColor = Color.White)
+                ) {
+                    Text("Save")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showGameUidDialog = false }) {
+                    Text("Later")
                 }
             }
         )

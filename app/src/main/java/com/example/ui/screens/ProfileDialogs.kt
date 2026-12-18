@@ -173,33 +173,40 @@ fun ProfileDetailDialogs(
                 title = { Text("Top Players", color = TextPrimary) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = ObsidianElevated,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.EmojiEvents, contentDescription = null, tint = FireCoinGold, modifier = Modifier.size(22.dp))
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Column {
-                                        Text("#1 ${profile.callsign}", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-                                        Text(
-                                            text = "UID: ${profile.gameUid.ifBlank { "Not set" }} • ${profile.totalKills} Kills",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = TextSecondary
-                                        )
+                        val leaders = uiState.leaderboard
+                        if (leaders.isEmpty()) {
+                            Text("Leaderboard updates as players compete.", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
+                        } else {
+                            leaders.take(5).forEachIndexed { index, leader ->
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = ObsidianElevated,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                            Icon(Icons.Default.EmojiEvents, contentDescription = null, tint = FireCoinGold, modifier = Modifier.size(20.dp))
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Column {
+                                                Text("#${index + 1} ${leader.callsign}", style = MaterialTheme.typography.titleSmall, color = TextPrimary)
+                                                Text(
+                                                    text = "UID: ${leader.gameUid.ifBlank { "Not set" }} • ${leader.totalKills} Kills",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = TextSecondary
+                                                )
+                                            }
+                                        }
+                                        Text("${leader.totalCoinsEarned} Coins", style = MaterialTheme.typography.labelLarge, color = FireCoinGold)
                                     }
                                 }
-                                Text("${profile.totalCoinsEarned} Coins", style = MaterialTheme.typography.labelLarge, color = FireCoinGold)
                             }
                         }
                         if (uiState.matchRecords.isNotEmpty()) {
-                            Text("Best Match Results", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+                            Text("Your Best Match Results", style = MaterialTheme.typography.labelMedium, color = TextSecondary)
                             uiState.matchRecords.sortedByDescending { it.coinsEarned }.take(3).forEach { rec ->
                                 StatRow("${rec.modeTitle} (${rec.kills} KOs)", "${rec.coinsEarned} Coins", CyanPulse)
                             }

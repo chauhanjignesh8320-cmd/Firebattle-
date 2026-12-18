@@ -1,16 +1,19 @@
 package com.example.data
 
-import androidx.room.Entity
-import androidx.room.PrimaryKey
+import androidx.annotation.Keep
+import com.google.firebase.Timestamp
+import com.google.firebase.firestore.DocumentId
+import com.google.firebase.firestore.IgnoreExtraProperties
+import com.google.firebase.firestore.ServerTimestamp
 
-@Entity(tableName = "player_profile")
+@Keep
+@IgnoreExtraProperties
 data class PlayerProfile(
-    @PrimaryKey val id: Int = 1,
+    @DocumentId val id: String = "",
+    val userId: String = "",
     val callsign: String = "FireBattle",
     val gmail: String = "",
     val gameUid: String = "",
-    val passwordHash: String = "",
-    val isLoggedIn: Boolean = false,
     val coins: Int = 0,
     val totalCoinsEarned: Int = 0,
     val xp: Int = 0,
@@ -25,10 +28,12 @@ data class PlayerProfile(
     val blasterLevel: Int = 1,
     val shieldLevel: Int = 1,
     val magnetLevel: Int = 1,
-    val adminPin: String = "1234",
     val referralCode: String = "FIRE-7721",
     val referralClaimed: Boolean = false,
-    val importanceNoticeEnabled: Boolean = true
+    val importanceNoticeEnabled: Boolean = true,
+    val lastNotificationsReadAtMs: Long = 0L,
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
     val rankLevel: Int get() = (xp / 250) + 1
     val rankTitle: String
@@ -41,83 +46,134 @@ data class PlayerProfile(
         }
 }
 
-@Entity(tableName = "arena_mode_configs")
+@Keep
+@IgnoreExtraProperties
 data class ArenaModeConfigEntity(
-    @PrimaryKey val modeId: String,
-    val title: String,
-    val entryFee: Int,
-    val coinMultiplier: Float,
-    val totalWaves: Int
+    val modeId: String = "",
+    val title: String = "",
+    val entryFee: Int = 0,
+    val coinMultiplier: Float = 1f,
+    val totalWaves: Int = 3
 )
 
-@Entity(tableName = "esport_matches")
+@Keep
+@IgnoreExtraProperties
 data class EsportMatchEntity(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val categoryId: String,
-    val title: String,
-    val mapName: String,
-    val entryFeeCoins: Int,
-    val prizePoolCoins: Int,
-    val perKillCoins: Int,
-    val status: String, // UPCOMING, ONGOING, COMPLETED
-    val joinedPlayers: Int,
-    val maxPlayers: Int,
-    val isJoined: Boolean,
-    val arenaModeId: String,
-    val createdAt: Long = System.currentTimeMillis()
+    @DocumentId val id: String = "",
+    val categoryId: String = "",
+    val title: String = "",
+    val mapName: String = "",
+    val entryFeeCoins: Int = 0,
+    val prizePoolCoins: Int = 0,
+    val perKillCoins: Int = 15,
+    val status: String = "UPCOMING", // UPCOMING, ONGOING, COMPLETED
+    val joinedPlayers: Int = 0,
+    val maxPlayers: Int = 20,
+    val arenaModeId: String = "skirmish",
+    val visible: Boolean = true,
+    val createdBy: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
 )
 
-@Entity(tableName = "app_notifications")
+@Keep
+@IgnoreExtraProperties
 data class AppNotificationEntity(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val title: String,
-    val message: String,
-    val isRead: Boolean = false,
-    val timestamp: Long = System.currentTimeMillis()
-)
+    @DocumentId val id: String = "",
+    val title: String = "",
+    val message: String = "",
+    val visible: Boolean = true,
+    val createdBy: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null
+) {
+    fun createdAtMillis(): Long = createdAt?.toDate()?.time ?: 0L
+}
 
-@Entity(tableName = "armory_items")
+@Keep
+@IgnoreExtraProperties
 data class ArmoryItemEntity(
-    @PrimaryKey val id: String,
-    val name: String,
-    val description: String,
-    val cost: Int,
-    val unlocked: Boolean,
-    val primaryColorHex: Long,
-    val accentColorHex: Long,
-    val bonusLabel: String,
-    val sortOrder: Int
+    val id: String = "",
+    val name: String = "",
+    val description: String = "",
+    val cost: Int = 0,
+    val unlocked: Boolean = true,
+    val primaryColorHex: Long = 0xFFFF5722,
+    val accentColorHex: Long = 0xFFFFB300,
+    val bonusLabel: String = "Standard",
+    val sortOrder: Int = 0
 )
 
-@Entity(tableName = "coin_transactions")
+@Keep
+@IgnoreExtraProperties
 data class CoinTransactionEntity(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val title: String,
-    val amount: Int,
-    val isEarn: Boolean,
-    val timestamp: Long = System.currentTimeMillis()
-)
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val title: String = "",
+    val amount: Int = 0,
+    val earn: Boolean = true,
+    @ServerTimestamp val createdAt: Timestamp? = null
+) {
+    fun timestampMillis(): Long = createdAt?.toDate()?.time ?: System.currentTimeMillis()
+}
 
-@Entity(tableName = "battle_missions")
+@Keep
+@IgnoreExtraProperties
 data class BattleMissionEntity(
-    @PrimaryKey val id: String,
-    val title: String,
-    val subtitle: String,
-    val targetCount: Int,
-    val currentProgress: Int,
-    val rewardCoins: Int,
-    val claimed: Boolean,
-    val missionType: String
+    val id: String = "",
+    val title: String = "",
+    val subtitle: String = "",
+    val targetCount: Int = 10,
+    val currentProgress: Int = 0,
+    val rewardCoins: Int = 100,
+    val claimed: Boolean = false,
+    val missionType: String = "KILLS"
 )
 
-@Entity(tableName = "match_records")
+@Keep
+@IgnoreExtraProperties
 data class MatchRecordEntity(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val modeTitle: String,
-    val wavesCleared: Int,
-    val kills: Int,
-    val coinsEarned: Int,
-    val victory: Boolean,
-    val durationSeconds: Int,
-    val timestamp: Long = System.currentTimeMillis()
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val modeTitle: String = "",
+    val wavesCleared: Int = 0,
+    val kills: Int = 0,
+    val coinsEarned: Int = 0,
+    val victory: Boolean = false,
+    val durationSeconds: Int = 0,
+    @ServerTimestamp val createdAt: Timestamp? = null
+) {
+    fun timestampMillis(): Long = createdAt?.toDate()?.time ?: System.currentTimeMillis()
+}
+
+@Keep
+@IgnoreExtraProperties
+data class LeaderboardEntry(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val callsign: String = "",
+    val gameUid: String = "",
+    val totalKills: Int = 0,
+    val totalCoinsEarned: Int = 0,
+    val matchesPlayed: Int = 0,
+    val visible: Boolean = true,
+    @ServerTimestamp val updatedAt: Timestamp? = null
 )
+
+@Keep
+@IgnoreExtraProperties
+data class JoinedMatchRef(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val matchId: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null
+)
+
+enum class GearType(
+    val title: String,
+    val description: String,
+    val maxLevel: Int = 5
+) {
+    BLASTER("Plasma Blaster", "Increases fire rate & bolt damage in the arena"),
+    SHIELD("Ember Armor", "Boosts maximum health & Nova shield protection"),
+    MAGNET("Coin Magnet", "Widens automatic Coin pickup radius")
+}

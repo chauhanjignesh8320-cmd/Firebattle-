@@ -1,0 +1,228 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Player account, Game UID, Coin wallet balance, stats, and preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the player." },
+        "callsign": { "type": "string", "description": "In-game display name (3-24 chars)." },
+        "gmail": { "type": "string", "description": "Verified Gmail address from Google Sign-In." },
+        "gameUid": { "type": "string", "description": "Player in-game UID (optional before setup, 5-15 chars when set)." },
+        "coins": { "type": "integer", "description": "Current virtual Coin balance." },
+        "totalCoinsEarned": { "type": "integer", "description": "Lifetime virtual Coins earned." },
+        "xp": { "type": "integer", "description": "Player experience points." },
+        "wins": { "type": "integer", "description": "Total matches won." },
+        "matchesPlayed": { "type": "integer", "description": "Total matches played." },
+        "bestWave": { "type": "integer", "description": "Highest wave cleared." },
+        "totalKills": { "type": "integer", "description": "Total arena kills." },
+        "dailyStreak": { "type": "integer", "description": "Daily check-in streak." },
+        "lastCheckInEpochDay": { "type": "integer", "description": "Last daily check-in epoch day." },
+        "lastSpinEpochDay": { "type": "integer", "description": "Last lucky coin chest epoch day." },
+        "equippedSkinId": { "type": "string", "description": "Equipped striker skin ID." },
+        "blasterLevel": { "type": "integer", "description": "Blaster upgrade level." },
+        "shieldLevel": { "type": "integer", "description": "Shield upgrade level." },
+        "magnetLevel": { "type": "integer", "description": "Magnet upgrade level." },
+        "referralCode": { "type": "string", "description": "Unique invite code for Refer & Earn." },
+        "referralClaimed": { "type": "boolean", "description": "Whether welcome referral bonus was claimed." },
+        "importanceNoticeEnabled": { "type": "boolean", "description": "Whether important notice toggle is enabled." },
+        "lastNotificationsReadAtMs": { "type": "integer", "description": "Epoch millis when notifications were last read." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp when account was created." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp when account was last updated." }
+      },
+      "required": [
+        "userId",
+        "callsign",
+        "gmail",
+        "gameUid",
+        "coins",
+        "totalCoinsEarned",
+        "xp",
+        "wins",
+        "matchesPlayed",
+        "bestWave",
+        "totalKills",
+        "dailyStreak",
+        "lastCheckInEpochDay",
+        "lastSpinEpochDay",
+        "equippedSkinId",
+        "blasterLevel",
+        "shieldLevel",
+        "magnetLevel",
+        "referralCode",
+        "referralClaimed",
+        "importanceNoticeEnabled",
+        "lastNotificationsReadAtMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted admin grant document keyed by admin Firebase UID.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Admin UID." },
+        "email": { "type": "string", "description": "Admin email." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp when admin was added." }
+      },
+      "required": ["userId", "email", "createdAt"]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public PII-free player ranking entry for Top Players.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Player UID." },
+        "callsign": { "type": "string", "description": "Player in-game name." },
+        "gameUid": { "type": "string", "description": "Player Game UID." },
+        "totalKills": { "type": "integer", "description": "Total kills." },
+        "totalCoinsEarned": { "type": "integer", "description": "Total prize Coins won." },
+        "matchesPlayed": { "type": "integer", "description": "Total matches played." },
+        "visible": { "type": "boolean", "description": "Visibility flag for rule-aligned queries." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp when updated." }
+      },
+      "required": ["userId", "callsign", "gameUid", "totalKills", "totalCoinsEarned", "matchesPlayed", "visible", "updatedAt"]
+    },
+    "CoinTransaction": {
+      "title": "CoinTransaction",
+      "description": "Player virtual Coin ledger entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "title": { "type": "string", "description": "Transaction description." },
+        "amount": { "type": "integer", "description": "Coin amount." },
+        "earn": { "type": "boolean", "description": "True if Coins credited, false if spent/deducted." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of transaction." }
+      },
+      "required": ["userId", "title", "amount", "earn", "createdAt"]
+    },
+    "MatchRecord": {
+      "title": "MatchRecord",
+      "description": "Completed match summary record for a player.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "modeTitle": { "type": "string", "description": "Arena mode title." },
+        "wavesCleared": { "type": "integer", "description": "Waves cleared." },
+        "kills": { "type": "integer", "description": "Kills scored." },
+        "coinsEarned": { "type": "integer", "description": "Coins won in match." },
+        "victory": { "type": "boolean", "description": "Whether the player won." },
+        "durationSeconds": { "type": "integer", "description": "Match duration in seconds." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp when match completed." }
+      },
+      "required": ["userId", "modeTitle", "wavesCleared", "kills", "coinsEarned", "victory", "durationSeconds", "createdAt"]
+    },
+    "JoinedMatchRef": {
+      "title": "JoinedMatchRef",
+      "description": "Tracks that a player joined a shared match.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Player UID." },
+        "matchId": { "type": "string", "description": "Joined match document ID." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp when joined." }
+      },
+      "required": ["userId", "matchId", "createdAt"]
+    },
+    "EsportMatch": {
+      "title": "EsportMatch",
+      "description": "Admin-managed tournament/match room visible to all players.",
+      "type": "object",
+      "properties": {
+        "categoryId": { "type": "string", "description": "Category identifier (e.g. CLASH_SQUAD)." },
+        "title": { "type": "string", "description": "Match room title." },
+        "mapName": { "type": "string", "description": "Map name." },
+        "entryFeeCoins": { "type": "integer", "description": "Virtual Coin entry fee." },
+        "prizePoolCoins": { "type": "integer", "description": "Prize pool in Coins." },
+        "perKillCoins": { "type": "integer", "description": "Per kill Coin reward." },
+        "status": { "type": "string", "enum": ["UPCOMING", "ONGOING", "COMPLETED"], "description": "Match lifecycle status." },
+        "joinedPlayers": { "type": "integer", "description": "Current joined player count." },
+        "maxPlayers": { "type": "integer", "description": "Maximum lobby slots." },
+        "arenaModeId": { "type": "string", "description": "Arena mode key." },
+        "visible": { "type": "boolean", "description": "Visibility flag for signed-in player queries." },
+        "createdBy": { "type": "string", "description": "Admin UID that published the match." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp created." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp updated." }
+      },
+      "required": [
+        "categoryId",
+        "title",
+        "mapName",
+        "entryFeeCoins",
+        "prizePoolCoins",
+        "perKillCoins",
+        "status",
+        "joinedPlayers",
+        "maxPlayers",
+        "arenaModeId",
+        "visible",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MatchParticipant": {
+      "title": "MatchParticipant",
+      "description": "Player registration inside a shared match room.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Player UID." },
+        "callsign": { "type": "string", "description": "In-game name." },
+        "gameUid": { "type": "string", "description": "Player Game UID." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp joined." }
+      },
+      "required": ["userId", "callsign", "gameUid", "createdAt"]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "Global announcement published by Admin for all players.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Notification title." },
+        "message": { "type": "string", "description": "Notification message." },
+        "visible": { "type": "boolean", "description": "Visibility flag for player queries." },
+        "createdBy": { "type": "string", "description": "Admin UID that created the alert." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp created." }
+      },
+      "required": ["title", "message", "visible", "createdBy", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "PII-protected user account, Game UID, Coin wallet, and stats (owner + admin only)."
+    },
+    "/users/{userId}/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/CoinTransaction" },
+      "description": "Coin ledger entries scoped to userId (owner read/create + admin full)."
+    },
+    "/users/{userId}/match_records/{recordId}": {
+      "schema": { "$ref": "#/entities/MatchRecord" },
+      "description": "Arena battle records scoped to userId."
+    },
+    "/users/{userId}/joined_matches/{matchId}": {
+      "schema": { "$ref": "#/entities/JoinedMatchRef" },
+      "description": "Matches joined by userId."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Authorized admin UIDs."
+    },
+    "/leaderboard/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Public PII-free Top Players leaderboard."
+    },
+    "/matches/{matchId}": {
+      "schema": { "$ref": "#/entities/EsportMatch" },
+      "description": "Shared eSport match rooms managed by Admin and joined by players."
+    },
+    "/matches/{matchId}/participants/{participantUid}": {
+      "schema": { "$ref": "#/entities/MatchParticipant" },
+      "description": "Participants registered in a match room."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/AppNotification" },
+      "description": "Admin-published global announcements."
+    }
+  }
+}

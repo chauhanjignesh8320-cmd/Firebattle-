@@ -143,7 +143,7 @@ fun HistoryScreen(
                                         color = TextSecondary
                                     )
                                     Text(
-                                        text = dateFormatter.format(Date(record.timestamp)),
+                                        text = dateFormatter.format(Date(record.timestampMillis())),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = TextSecondary
                                     )

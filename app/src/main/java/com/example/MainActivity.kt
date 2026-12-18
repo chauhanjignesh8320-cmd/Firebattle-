@@ -8,17 +8,12 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.CardGiftcard
@@ -44,36 +39,42 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.credentials.CredentialManager
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.data.ADMIN_EMAIL
+import com.example.data.CloudFireBattleRepository
+import com.example.data.signOutFromFirebase
 import com.example.game.ArenaScreen
 import com.example.model.ArenaMode
 import com.example.ui.FireBattleViewModel
@@ -85,15 +86,21 @@ import com.example.ui.screens.MatchesLobbyScreen
 import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.ReferScreen
 import com.example.ui.screens.WalletScreen
-import com.example.ui.theme.EmberRed
 import com.example.ui.theme.FireBattleTheme
 import com.example.ui.theme.FireCoinGold
 import com.example.ui.theme.FlameOrange
 import com.example.ui.theme.ObsidianBg
 import com.example.ui.theme.ObsidianCard
-import com.example.ui.theme.ObsidianSurface
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
+import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.auth.auth
+import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 
 const val ROUTE_HOME = "home"
 const val ROUTE_WALLET = "wallet"
@@ -152,6 +159,14 @@ private val TopLevelDestinations = listOf(
     )
 )
 
+internal fun FirebaseAuth.authStateFlow(): Flow<FirebaseUser?> = callbackFlow {
+    val listener = FirebaseAuth.AuthStateListener { auth ->
+        trySend(auth.currentUser)
+    }
+    addAuthStateListener(listener)
+    awaitClose { removeAuthStateListener(listener) }
+}
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -161,16 +176,48 @@ class MainActivity : ComponentActivity() {
         )
         setContent {
             FireBattleTheme {
-                FireBattleApp()
+                FireBattleAppNavigation()
             }
         }
     }
 }
 
 @Composable
-fun FireBattleApp(
-    viewModel: FireBattleViewModel = viewModel()
-) {
+fun FireBattleAppNavigation(auth: FirebaseAuth = Firebase.auth) {
+    val currentUser by auth.authStateFlow().collectAsStateWithLifecycle(initialValue = auth.currentUser)
+    val user = currentUser
+
+    if (user == null) {
+        LoginScreen(
+            onAuthSuccess = { /* AuthStateListener drives transition automatically */ }
+        )
+    } else {
+        key(user.uid) {
+            FireBattleAuthenticatedApp(currentUserId = user.uid)
+        }
+    }
+}
+
+@Composable
+fun FireBattleAuthenticatedApp(currentUserId: String) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val credentialManager = remember(context) { CredentialManager.create(context) }
+
+    val viewModel: FireBattleViewModel = viewModel(
+        key = currentUserId,
+        factory = viewModelFactory {
+            initializer {
+                val app = checkNotNull(this[APPLICATION_KEY]) {
+                    "APPLICATION_KEY missing from CreationExtras"
+                }
+                val databaseId = app.getString(R.string.firestore_database_id)
+                val db = FirebaseFirestore.getInstance(databaseId)
+                FireBattleViewModel(CloudFireBattleRepository(db), currentUserId)
+            }
+        }
+    )
+
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val matchSummary by viewModel.activeMatchResult.collectAsStateWithLifecycle()
     val navController = rememberNavController()
@@ -181,12 +228,7 @@ fun FireBattleApp(
         currentRoute == ROUTE_ADMIN ||
         currentRoute?.startsWith("matches") == true
     var arenaRunId by remember { mutableIntStateOf(0) }
-
-    var showAdminPinDialog by remember { mutableStateOf(false) }
-    var pinInput by remember { mutableStateOf("") }
-    var pinError by remember { mutableStateOf(false) }
-
-    val claimableCount = 0
+    var showAdminRestrictedDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.snackbarEvents.collect { message ->
@@ -206,13 +248,12 @@ fun FireBattleApp(
         return
     }
 
-    if (!uiState.profile.isLoggedIn) {
-        LoginScreen(
-            existingProfile = uiState.profile,
-            onSubmitLogin = viewModel::loginOrRegister,
-            onContinueAsGuest = viewModel::continueAsGuest
-        )
-        return
+    val openAdminOrShowNotice = {
+        if (uiState.isAdmin) {
+            navController.navigate(ROUTE_ADMIN)
+        } else {
+            showAdminRestrictedDialog = true
+        }
     }
 
     BoxWithConstraints(
@@ -239,13 +280,7 @@ fun FireBattleApp(
                                     restoreState = true
                                 }
                             },
-                            icon = {
-                                NavTabIcon(
-                                    dest = dest,
-                                    selected = selected,
-                                    badgeCount = if (dest.route == ROUTE_REFER) claimableCount else 0
-                                )
-                            },
+                            icon = { NavTabIcon(dest = dest, selected = selected, badgeCount = 0) },
                             label = { Text(stringResource(dest.labelRes)) },
                             colors = NavigationRailItemDefaults.colors(
                                 selectedIconColor = Color.White,
@@ -282,13 +317,7 @@ fun FireBattleApp(
                                             restoreState = true
                                         }
                                     },
-                                    icon = {
-                                        NavTabIcon(
-                                            dest = dest,
-                                            selected = selected,
-                                            badgeCount = if (dest.route == ROUTE_REFER) claimableCount else 0
-                                        )
-                                    },
+                                    icon = { NavTabIcon(dest = dest, selected = selected, badgeCount = 0) },
                                     label = {
                                         Text(
                                             text = stringResource(dest.labelRes),
@@ -336,12 +365,9 @@ fun FireBattleApp(
                                     restoreState = true
                                 }
                             },
-                            onOpenAdmin = {
-                                pinInput = ""
-                                pinError = false
-                                showAdminPinDialog = true
-                            },
-                            onMarkNotificationsRead = viewModel::markNotificationsRead
+                            onOpenAdmin = openAdminOrShowNotice,
+                            onMarkNotificationsRead = viewModel::markNotificationsRead,
+                            onUpdateIdentity = viewModel::updatePlayerIdentity
                         )
                     }
                     composable(ROUTE_WALLET) {
@@ -366,15 +392,13 @@ fun FireBattleApp(
                                     restoreState = true
                                 }
                             },
-                            onOpenAdmin = {
-                                pinInput = ""
-                                pinError = false
-                                showAdminPinDialog = true
-                            },
+                            onOpenAdmin = openAdminOrShowNotice,
                             onMarkNotificationsRead = viewModel::markNotificationsRead,
                             onToggleImportanceNotice = viewModel::toggleImportanceNotice,
                             onUpdateIdentity = viewModel::updatePlayerIdentity,
-                            onLogout = viewModel::logoutAccount
+                            onLogout = {
+                                signOutFromFirebase(credentialManager = credentialManager, scope = scope)
+                            }
                         )
                     }
                     composable(
@@ -412,11 +436,11 @@ fun FireBattleApp(
                         AdminPanelScreen(
                             uiState = uiState,
                             onBack = { navController.popBackStack() },
-                            onAdjustCoins = viewModel::adminAdjustCoins,
+                            onAdjustPlayerCoins = viewModel::adminAdjustPlayerCoins,
                             onCreateMatch = viewModel::adminCreateEsportMatch,
+                            onUpdateMatchStatus = viewModel::adminUpdateMatchStatus,
                             onDeleteMatch = viewModel::adminDeleteEsportMatch,
-                            onUpdatePin = viewModel::adminUpdatePin,
-                            onResetEconomy = viewModel::adminResetEconomy
+                            onPublishAnnouncement = viewModel::adminPublishAnnouncement
                         )
                     }
                     composable(
@@ -465,63 +489,24 @@ fun FireBattleApp(
         }
     }
 
-    if (showAdminPinDialog) {
+    if (showAdminRestrictedDialog) {
         AlertDialog(
-            onDismissRequest = { showAdminPinDialog = false },
+            onDismissRequest = { showAdminRestrictedDialog = false },
             containerColor = ObsidianCard,
             title = { Text("Admin Access", color = TextPrimary) },
             text = {
-                Column {
-                    Text(
-                        text = "Enter Admin PIN to manage coins, matches, and missions. (Default PIN: 1234)",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = TextSecondary
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    OutlinedTextField(
-                        value = pinInput,
-                        onValueChange = {
-                            pinInput = it.filter { ch -> ch.isDigit() }.take(8)
-                            pinError = false
-                        },
-                        label = { Text("Admin PIN") },
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                        isError = pinError,
-                        singleLine = true,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("admin_pin_input")
-                    )
-                    if (pinError) {
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = "Incorrect PIN. Try again.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = EmberRed
-                        )
-                    }
-                }
+                Text(
+                    text = "Only the verified Admin Google account ($ADMIN_EMAIL) can open the Admin Panel and manage live coins or matches.\n\nSigned in as: ${uiState.profile.gmail.ifBlank { "Player" }}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextSecondary
+                )
             },
             confirmButton = {
                 Button(
-                    onClick = {
-                        if (pinInput == uiState.profile.adminPin) {
-                            showAdminPinDialog = false
-                            navController.navigate(ROUTE_ADMIN)
-                        } else {
-                            pinError = true
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = FlameOrange, contentColor = ObsidianBg),
-                    modifier = Modifier.testTag("admin_pin_unlock_button")
+                    onClick = { showAdminRestrictedDialog = false },
+                    colors = ButtonDefaults.buttonColors(containerColor = FlameOrange, contentColor = ObsidianBg)
                 ) {
-                    Text("Unlock")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showAdminPinDialog = false }) {
-                    Text("Cancel")
+                    Text("OK")
                 }
             }
         )

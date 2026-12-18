@@ -203,6 +203,7 @@ fun MatchesLobbyScreen(
                 items(filteredMatches, key = { it.id }) { match ->
                     EsportMatchCard(
                         match = match,
+                        isJoined = uiState.isMatchJoined(match.id),
                         userCoins = uiState.profile.coins,
                         onAction = { onJoinAndPlay(match) }
                     )
@@ -217,10 +218,11 @@ fun MatchesLobbyScreen(
 @Composable
 private fun EsportMatchCard(
     match: EsportMatchEntity,
+    isJoined: Boolean,
     userCoins: Int,
     onAction: () -> Unit
 ) {
-    val canAfford = userCoins >= match.entryFeeCoins || match.isJoined
+    val canAfford = userCoins >= match.entryFeeCoins || isJoined
     val statusColor = when (match.status) {
         "ONGOING" -> EmeraldSafe
         "COMPLETED" -> TextSecondary
@@ -230,7 +232,7 @@ private fun EsportMatchCard(
     Card(
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = ObsidianCard),
-        border = BorderStroke(1.dp, if (match.isJoined) EmeraldSafe.copy(alpha = 0.6f) else ObsidianOutline),
+        border = BorderStroke(1.dp, if (isJoined) EmeraldSafe.copy(alpha = 0.6f) else ObsidianOutline),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -308,7 +310,7 @@ private fun EsportMatchCard(
                     onClick = onAction,
                     enabled = canAfford,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (match.isJoined) EmeraldSafe else FlameOrange,
+                        containerColor = if (isJoined) EmeraldSafe else FlameOrange,
                         contentColor = ObsidianBg
                     ),
                     modifier = Modifier
@@ -317,13 +319,13 @@ private fun EsportMatchCard(
                         .testTag("match_action_${match.id}")
                 ) {
                     Icon(
-                        imageVector = if (match.isJoined) Icons.Default.PlayArrow else Icons.Default.EmojiEvents,
+                        imageVector = if (isJoined) Icons.Default.PlayArrow else Icons.Default.EmojiEvents,
                         contentDescription = null
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = when {
-                            match.isJoined -> "PLAY MATCH NOW"
+                            isJoined -> "PLAY MATCH NOW"
                             match.entryFeeCoins == 0 -> "JOIN FREE & PLAY"
                             canAfford -> "JOIN (${match.entryFeeCoins} Coins) & PLAY"
                             else -> "NEED ${match.entryFeeCoins} Coins"

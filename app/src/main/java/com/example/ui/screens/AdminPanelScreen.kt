@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,12 +26,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AdminPanelSettings
+import androidx.compose.material.icons.filled.Campaign
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MonetizationOn
+import androidx.compose.material.icons.filled.PersonSearch
 import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.RestartAlt
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -44,15 +45,17 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.model.EsportCategory
@@ -73,14 +76,35 @@ import com.example.ui.theme.TextSecondary
 fun AdminPanelScreen(
     uiState: FireBattleUiState,
     onBack: () -> Unit,
-    onAdjustCoins: (amount: Int, isGrant: Boolean, reason: String) -> Unit,
+    onAdjustPlayerCoins: (targetUserId: String, amount: Int, isGrant: Boolean, reason: String) -> Unit,
     onCreateMatch: (categoryId: String, title: String, mapName: String, entryFee: Int, prizePool: Int, status: String) -> Unit,
-    onDeleteMatch: (Long) -> Unit,
-    onUpdatePin: (String) -> Unit,
-    onResetEconomy: () -> Unit,
+    onUpdateMatchStatus: (matchId: String, newStatus: String) -> Unit,
+    onDeleteMatch: (matchId: String) -> Unit,
+    onPublishAnnouncement: (title: String, message: String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onBack)
+
+    var playerQuery by remember { mutableStateOf("") }
+    var selectedTargetUid by remember { mutableStateOf(uiState.profile.userId) }
+
+    val players = uiState.allPlayersForAdmin.ifEmpty { listOf(uiState.profile) }
+    LaunchedEffect(players, selectedTargetUid) {
+        if (players.isNotEmpty() && players.none { it.userId == selectedTargetUid }) {
+            selectedTargetUid = players.first().userId
+        }
+    }
+
+    val filteredPlayers = remember(players, playerQuery) {
+        val q = playerQuery.trim().lowercase()
+        if (q.isEmpty()) players
+        else players.filter {
+            it.callsign.lowercase().contains(q) ||
+                it.gmail.lowercase().contains(q) ||
+                it.gameUid.lowercase().contains(q)
+        }
+    }
+    val selectedPlayer = players.firstOrNull { it.userId == selectedTargetUid } ?: uiState.profile
 
     var coinAmountInput by remember { mutableStateOf("100") }
     var coinReasonInput by remember { mutableStateOf("Admin Bonus") }
@@ -92,8 +116,8 @@ fun AdminPanelScreen(
     var matchCategory by remember { mutableStateOf(EsportCategory.CLASH_SQUAD.id) }
     var matchStatus by remember { mutableStateOf("UPCOMING") }
 
-    var newPinInput by remember { mutableStateOf("") }
-    var showResetConfirm by remember { mutableStateOf(false) }
+    var noticeTitle by remember { mutableStateOf("") }
+    var noticeMessage by remember { mutableStateOf("") }
 
     Box(
         modifier = modifier.fillMaxSize(),
@@ -134,13 +158,13 @@ fun AdminPanelScreen(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "Admin Panel",
+                                    text = "Live Admin Panel",
                                     style = MaterialTheme.typography.headlineMedium,
                                     color = TextPrimary
                                 )
                             }
                             Text(
-                                text = "Manage coins & matches",
+                                text = "Cloud Sync • ${players.size} Players Registered",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = TextSecondary
                             )
@@ -163,7 +187,7 @@ fun AdminPanelScreen(
                 }
             }
 
-            // 1. Coin Control
+            // 1. Live Multi-User Coin Control
             item {
                 Card(
                     shape = MaterialTheme.shapes.large,
@@ -175,9 +199,78 @@ fun AdminPanelScreen(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text("Coin Wallet Control", style = MaterialTheme.typography.titleLarge, color = FireCoinGold)
+                        Text("Player Coin Control", style = MaterialTheme.typography.titleLarge, color = FireCoinGold)
+
+                        OutlinedTextField(
+                            value = playerQuery,
+                            onValueChange = { playerQuery = it },
+                            label = { Text("Search Player (Name, Gmail, or Game UID)") },
+                            leadingIcon = { Icon(Icons.Default.PersonSearch, contentDescription = null) },
+                            singleLine = true,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("admin_search_player_input")
+                        )
+
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            filteredPlayers.take(6).forEach { player ->
+                                val isSelected = player.userId == selectedPlayer.userId
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (isSelected) FireCoinGold.copy(alpha = 0.14f) else ObsidianElevated,
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (isSelected) FireCoinGold else ObsidianOutline
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .clickable { selectedTargetUid = player.userId }
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                if (isSelected) {
+                                                    Icon(
+                                                        Icons.Default.CheckCircle,
+                                                        contentDescription = null,
+                                                        tint = FireCoinGold,
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
+                                                    Spacer(modifier = Modifier.width(6.dp))
+                                                }
+                                                Text(
+                                                    text = player.callsign,
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = TextPrimary
+                                                )
+                                            }
+                                            Text(
+                                                text = "UID: ${player.gameUid.ifBlank { "Not set" }} • ${player.gmail.ifBlank { "No email" }}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = TextSecondary
+                                            )
+                                        }
+                                        Text(
+                                            text = "${player.coins} Coins",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = FireCoinGold,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
                         Text(
-                            text = "Player: ${uiState.profile.callsign} • UID: ${uiState.profile.gameUid.ifBlank { "Guest" }} • ${uiState.profile.gmail.ifBlank { "No Gmail" }}",
+                            text = "Target: ${selectedPlayer.callsign} • Balance: ${selectedPlayer.coins} Coins",
                             style = MaterialTheme.typography.bodySmall,
                             color = CyanPulse
                         )
@@ -207,7 +300,7 @@ fun AdminPanelScreen(
                             )
                             OutlinedTextField(
                                 value = coinReasonInput,
-                                onValueChange = { if (it.length <= 28) coinReasonInput = it },
+                                onValueChange = { if (it.length <= 40) coinReasonInput = it },
                                 label = { Text("Reason") },
                                 singleLine = true,
                                 modifier = Modifier.weight(1.6f)
@@ -221,7 +314,7 @@ fun AdminPanelScreen(
                             Button(
                                 onClick = {
                                     val amt = coinAmountInput.toIntOrNull() ?: 0
-                                    onAdjustCoins(amt, true, coinReasonInput)
+                                    onAdjustPlayerCoins(selectedPlayer.userId, amt, true, coinReasonInput)
                                 },
                                 colors = ButtonDefaults.buttonColors(containerColor = EmeraldSafe, contentColor = ObsidianBg),
                                 modifier = Modifier
@@ -236,7 +329,7 @@ fun AdminPanelScreen(
                             Button(
                                 onClick = {
                                     val amt = coinAmountInput.toIntOrNull() ?: 0
-                                    onAdjustCoins(amt, false, coinReasonInput)
+                                    onAdjustPlayerCoins(selectedPlayer.userId, amt, false, coinReasonInput)
                                 },
                                 colors = ButtonDefaults.buttonColors(containerColor = EmberRed, contentColor = TextPrimary),
                                 modifier = Modifier
@@ -253,7 +346,7 @@ fun AdminPanelScreen(
                 }
             }
 
-            // 2. Create Match
+            // 2. Create Shared Live Match
             item {
                 Card(
                     shape = MaterialTheme.shapes.large,
@@ -265,10 +358,10 @@ fun AdminPanelScreen(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text("Create Match", style = MaterialTheme.typography.titleLarge, color = FlameOrange)
+                        Text("Publish Live Match (All Phones)", style = MaterialTheme.typography.titleLarge, color = FlameOrange)
                         OutlinedTextField(
                             value = matchTitle,
-                            onValueChange = { if (it.length <= 30) matchTitle = it },
+                            onValueChange = { if (it.length <= 50) matchTitle = it },
                             label = { Text("Match Title") },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
@@ -308,7 +401,7 @@ fun AdminPanelScreen(
                         ) {
                             OutlinedTextField(
                                 value = matchMap,
-                                onValueChange = { if (it.length <= 20) matchMap = it },
+                                onValueChange = { if (it.length <= 24) matchMap = it },
                                 label = { Text("Map") },
                                 singleLine = true,
                                 modifier = Modifier.weight(1.2f)
@@ -356,35 +449,54 @@ fun AdminPanelScreen(
                 }
             }
 
+            // Active Shared Matches List
             items(uiState.esportMatches, key = { "admin_match_${it.id}" }) { match ->
                 Surface(
                     shape = MaterialTheme.shapes.medium,
                     color = ObsidianElevated,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(match.title, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
-                            Text(
-                                "${match.status} • ${match.categoryId.replace('_', ' ')} • Prize ${match.prizePoolCoins} Coins",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = TextSecondary
-                            )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(match.title, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                                Text(
+                                    "${match.status} • ${match.joinedPlayers}/${match.maxPlayers} joined • Prize ${match.prizePoolCoins} Coins",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = TextSecondary
+                                )
+                            }
+                            IconButton(onClick = { onDeleteMatch(match.id) }) {
+                                Icon(Icons.Default.Delete, contentDescription = "Delete match", tint = EmberRed)
+                            }
                         }
-                        IconButton(onClick = { onDeleteMatch(match.id) }) {
-                            Icon(Icons.Default.Delete, contentDescription = "Delete match", tint = EmberRed)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("UPCOMING", "ONGOING", "COMPLETED").forEach { st ->
+                                FilterChip(
+                                    selected = match.status == st,
+                                    onClick = { onUpdateMatchStatus(match.id, st) },
+                                    label = { Text(st, style = MaterialTheme.typography.labelSmall) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = CyanPulse,
+                                        selectedLabelColor = ObsidianBg
+                                    )
+                                )
+                            }
                         }
                     }
                 }
             }
 
-            // 3. Admin PIN & Reset
+            // 3. Global Announcement
             item {
                 Card(
                     shape = MaterialTheme.shapes.large,
@@ -396,44 +508,37 @@ fun AdminPanelScreen(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text("Admin Security & Reset", style = MaterialTheme.typography.titleLarge, color = TextPrimary)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            OutlinedTextField(
-                                value = newPinInput,
-                                onValueChange = { newPinInput = it.filter { c -> c.isDigit() }.take(8) },
-                                label = { Text("New PIN (4-8 digits)") },
-                                leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                                singleLine = true,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Button(
-                                onClick = {
-                                    onUpdatePin(newPinInput)
-                                    newPinInput = ""
-                                },
-                                modifier = Modifier.height(52.dp)
-                            ) {
-                                Text("Set PIN")
-                            }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Campaign, contentDescription = null, tint = CyanPulse)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Send Global Notice", style = MaterialTheme.typography.titleLarge, color = TextPrimary)
                         }
-
-                        OutlinedButton(
-                            onClick = { showResetConfirm = true },
-                            border = BorderStroke(1.dp, EmberRed),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = EmberRed),
+                        OutlinedTextField(
+                            value = noticeTitle,
+                            onValueChange = { if (it.length <= 60) noticeTitle = it },
+                            label = { Text("Notice Title") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = noticeMessage,
+                            onValueChange = { if (it.length <= 240) noticeMessage = it },
+                            label = { Text("Message to all players") },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Button(
+                            onClick = {
+                                onPublishAnnouncement(noticeTitle, noticeMessage)
+                                noticeTitle = ""
+                                noticeMessage = ""
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = CyanPulse, contentColor = ObsidianBg),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(48.dp)
-                                .testTag("admin_reset_economy_button")
+                                .testTag("admin_send_notice_button")
                         ) {
-                            Icon(Icons.Default.RestartAlt, contentDescription = null)
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Clear All Data")
+                            Text("Broadcast Notice")
                         }
                     }
                 }
@@ -441,35 +546,5 @@ fun AdminPanelScreen(
 
             item { Spacer(modifier = Modifier.height(12.dp)) }
         }
-    }
-
-    if (showResetConfirm) {
-        AlertDialog(
-            onDismissRequest = { showResetConfirm = false },
-            containerColor = ObsidianCard,
-            title = { Text("Clear All App Data?", color = TextPrimary) },
-            text = {
-                Text(
-                    "This clears all matches, history, coin ledger, and resets coins to 0.",
-                    color = TextSecondary
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showResetConfirm = false
-                        onResetEconomy()
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = EmberRed)
-                ) {
-                    Text("Clear")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showResetConfirm = false }) {
-                    Text("Cancel")
-                }
-            }
-        )
     }
 }

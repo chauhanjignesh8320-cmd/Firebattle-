@@ -1,47 +1,54 @@
 package com.example.ui
 
-import android.app.Application
-import androidx.lifecycle.AndroidViewModel
+import android.util.Log
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.AppNotificationEntity
 import com.example.data.ArenaModeConfigEntity
 import com.example.data.ArmoryItemEntity
-import com.example.data.BattleMissionEntity
+import com.example.data.CloudFireBattleRepository
 import com.example.data.CoinTransactionEntity
 import com.example.data.EsportMatchEntity
-import com.example.data.FireBattleDatabase
-import com.example.data.FireBattleRepository
-import com.example.data.GearType
+import com.example.data.LeaderboardEntry
 import com.example.data.MatchRecordEntity
 import com.example.data.PlayerProfile
 import com.example.model.ArenaMode
+import com.google.firebase.firestore.FirebaseFirestoreException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 data class FireBattleUiState(
     val isLoading: Boolean = true,
+    val errorMessage: String? = null,
+    val isAdmin: Boolean = false,
     val profile: PlayerProfile = PlayerProfile(),
-    val modeConfigs: List<ArenaModeConfigEntity> = emptyList(),
+    val modeConfigs: List<ArenaModeConfigEntity> = CloudFireBattleRepository.DEFAULT_MODE_CONFIGS,
     val esportMatches: List<EsportMatchEntity> = emptyList(),
+    val joinedMatchIds: Set<String> = emptySet(),
     val notifications: List<AppNotificationEntity> = emptyList(),
-    val skins: List<ArmoryItemEntity> = emptyList(),
-    val missions: List<BattleMissionEntity> = emptyList(),
+    val leaderboard: List<LeaderboardEntry> = emptyList(),
+    val allPlayersForAdmin: List<PlayerProfile> = emptyList(),
+    val skins: List<ArmoryItemEntity> = CloudFireBattleRepository.DEFAULT_SKINS,
     val transactions: List<CoinTransactionEntity> = emptyList(),
     val matchRecords: List<MatchRecordEntity> = emptyList(),
-    val selectedMode: ArenaMode = ArenaMode.SKIRMISH,
-    val canClaimDaily: Boolean = true,
-    val canOpenCoinChest: Boolean = true,
-    val nextDailyReward: Int = 100
+    val selectedMode: ArenaMode = ArenaMode.SKIRMISH
 ) {
     val unreadNotificationsCount: Int
-        get() = notifications.count { !it.isRead }
+        get() = notifications.count { it.createdAtMillis() > profile.lastNotificationsReadAtMs }
 
     val upcomingCount: Int
         get() = esportMatches.count { it.status == "UPCOMING" }
@@ -51,6 +58,8 @@ data class FireBattleUiState(
 
     val completedCount: Int
         get() = esportMatches.count { it.status == "COMPLETED" }
+
+    fun isMatchJoined(matchId: String): Boolean = matchId in joinedMatchIds
 
     fun configFor(mode: ArenaMode): ArenaModeConfigEntity =
         modeConfigs.firstOrNull { it.modeId == mode.id } ?: ArenaModeConfigEntity(
@@ -62,11 +71,11 @@ data class FireBattleUiState(
         )
 }
 
-class FireBattleViewModel(application: Application) : AndroidViewModel(application) {
-
-    private val repository = FireBattleRepository(
-        FireBattleDatabase.getInstance(application).fireBattleDao()
-    )
+@OptIn(ExperimentalCoroutinesApi::class)
+class FireBattleViewModel(
+    private val repository: CloudFireBattleRepository,
+    private val currentUserId: String
+) : ViewModel() {
 
     private val _selectedMode = MutableStateFlow(ArenaMode.SKIRMISH)
     private val _snackbarEvents = MutableSharedFlow<String>()
@@ -75,109 +84,88 @@ class FireBattleViewModel(application: Application) : AndroidViewModel(applicati
     private val _activeMatchResult = MutableStateFlow<MatchSummary?>(null)
     val activeMatchResult: StateFlow<MatchSummary?> = _activeMatchResult.asStateFlow()
 
-    val uiState: StateFlow<FireBattleUiState> = combine(
-        repository.profile,
-        repository.modeConfigs,
-        repository.esportMatches,
-        repository.notifications,
-        repository.armoryItems,
-        repository.missions,
-        repository.transactions,
-        repository.matchRecords,
+    private val isBootstrappedAdminFlow = MutableStateFlow(repository.isBootstrappedAdmin())
+    private val isAdminFlow: Flow<Boolean> = combine(
+        repository.observeIsAdminDoc(currentUserId),
+        isBootstrappedAdminFlow
+    ) { hasDoc, bootstrapped -> hasDoc || bootstrapped }
+        .distinctUntilChanged()
+
+    private val adminPlayersFlow: Flow<List<PlayerProfile>> = isAdminFlow.flatMapLatest { admin ->
+        if (admin) repository.observeAllPlayersForAdmin(currentUserId)
+        else flowOf(emptyList())
+    }
+
+    private val corePlayerFlow = combine(
+        repository.observeProfile(currentUserId),
+        repository.observeTransactions(currentUserId),
+        repository.observeMatchRecords(currentUserId),
+        repository.observeJoinedMatchIds(currentUserId),
+        isAdminFlow
+    ) { profile, txs, records, joinedIds, isAdmin ->
+        CorePlayerBundle(profile, txs, records, joinedIds, isAdmin)
+    }
+
+    private val sharedArenaFlow = combine(
+        repository.observeEsportMatches(currentUserId),
+        repository.observeNotifications(currentUserId),
+        repository.observeLeaderboard(currentUserId),
+        adminPlayersFlow,
         _selectedMode
-    ) { values ->
-        val profile = values[0] as PlayerProfile
-        @Suppress("UNCHECKED_CAST")
-        val modeConfigs = values[1] as List<ArenaModeConfigEntity>
-        @Suppress("UNCHECKED_CAST")
-        val matches = values[2] as List<EsportMatchEntity>
-        @Suppress("UNCHECKED_CAST")
-        val notifications = values[3] as List<AppNotificationEntity>
-        @Suppress("UNCHECKED_CAST")
-        val skins = values[4] as List<ArmoryItemEntity>
-        @Suppress("UNCHECKED_CAST")
-        val missions = values[5] as List<BattleMissionEntity>
-        @Suppress("UNCHECKED_CAST")
-        val transactions = values[6] as List<CoinTransactionEntity>
-        @Suppress("UNCHECKED_CAST")
-        val records = values[7] as List<MatchRecordEntity>
-        val mode = values[8] as ArenaMode
+    ) { matches, notifications, leaderboard, adminPlayers, mode ->
+        SharedArenaBundle(matches, notifications, leaderboard, adminPlayers, mode)
+    }
 
-        val today = repository.currentEpochDay()
-        val canClaim = profile.lastCheckInEpochDay != today
-        val previewStreak = if (profile.lastCheckInEpochDay == today - 1) {
-            (profile.dailyStreak % 7) + 1
-        } else if (!canClaim) {
-            profile.dailyStreak
-        } else {
-            1
-        }
-
+    val uiState: StateFlow<FireBattleUiState> = combine(
+        corePlayerFlow,
+        sharedArenaFlow
+    ) { core, shared ->
         FireBattleUiState(
-            isLoading = false,
-            profile = profile,
-            modeConfigs = modeConfigs,
-            esportMatches = matches,
-            notifications = notifications,
-            skins = skins,
-            missions = missions,
-            transactions = transactions,
-            matchRecords = records,
-            selectedMode = mode,
-            canClaimDaily = canClaim,
-            canOpenCoinChest = profile.lastSpinEpochDay != today,
-            nextDailyReward = repository.dailyRewardForStreak(previewStreak)
+            isLoading = core.profile == null,
+            errorMessage = null,
+            isAdmin = core.isAdmin,
+            profile = core.profile ?: PlayerProfile(userId = currentUserId),
+            modeConfigs = CloudFireBattleRepository.DEFAULT_MODE_CONFIGS,
+            esportMatches = shared.matches,
+            joinedMatchIds = core.joinedIds,
+            notifications = shared.notifications,
+            leaderboard = shared.leaderboard,
+            allPlayersForAdmin = shared.adminPlayers,
+            skins = CloudFireBattleRepository.DEFAULT_SKINS,
+            transactions = core.transactions,
+            matchRecords = core.records,
+            selectedMode = shared.mode
+        )
+    }.catch { error ->
+        val firestoreError = generateSequence(error) { it.cause }
+            .filterIsInstance<FirebaseFirestoreException>()
+            .firstOrNull()
+        if (firestoreError == null && error is CancellationException) throw error
+        val rootError = firestoreError ?: error
+        Log.w(TAG, "Error observing FireBattle cloud state", rootError)
+        emit(
+            FireBattleUiState(
+                isLoading = false,
+                errorMessage = rootError.message ?: "Unable to sync cloud data"
+            )
         )
     }.stateIn(
         scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
-        initialValue = FireBattleUiState()
+        started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+        initialValue = FireBattleUiState(isLoading = true)
     )
 
     init {
         viewModelScope.launch {
-            repository.ensureInitialized()
+            repository.ensureUserProfileInitialized()
+                .onFailure { err ->
+                    _snackbarEvents.emit(err.message ?: "Could not initialize profile")
+                }
         }
     }
 
     fun selectMode(mode: ArenaMode) {
         _selectedMode.value = mode
-    }
-
-    fun claimDailyCheckIn() {
-        viewModelScope.launch {
-            repository.claimDailyCheckIn()
-                .onSuccess { reward ->
-                    _snackbarEvents.emit("Claimed +$reward Coins daily bonus!")
-                }
-                .onFailure { err ->
-                    _snackbarEvents.emit(err.message ?: "Already claimed today")
-                }
-        }
-    }
-
-    fun claimLuckyCoinSpin() {
-        viewModelScope.launch {
-            repository.claimLuckyCoinSpin()
-                .onSuccess { reward ->
-                    _snackbarEvents.emit("Coin Chest opened! +$reward Coins")
-                }
-                .onFailure { err ->
-                    _snackbarEvents.emit(err.message ?: "Chest already opened today")
-                }
-        }
-    }
-
-    fun claimLowBalanceCoinRefill() {
-        viewModelScope.launch {
-            repository.claimLowBalanceCoinRefill()
-                .onSuccess { reward ->
-                    _snackbarEvents.emit("+$reward Free Coins added to wallet!")
-                }
-                .onFailure { err ->
-                    _snackbarEvents.emit(err.message ?: "Coin refill not needed yet")
-                }
-        }
     }
 
     fun claimReferralBonus(code: String) {
@@ -192,7 +180,7 @@ class FireBattleViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
-    fun joinEsportMatch(matchId: Long, onJoined: (EsportMatchEntity) -> Unit) {
+    fun joinEsportMatch(matchId: String, onJoined: (EsportMatchEntity) -> Unit) {
         viewModelScope.launch {
             repository.joinEsportMatch(matchId)
                 .onSuccess { match ->
@@ -211,81 +199,6 @@ class FireBattleViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
-    fun claimMission(missionId: String) {
-        viewModelScope.launch {
-            repository.claimMission(missionId)
-                .onSuccess { reward ->
-                    _snackbarEvents.emit("Mission complete! +$reward Coins credited")
-                }
-                .onFailure { err ->
-                    _snackbarEvents.emit(err.message ?: "Unable to claim mission")
-                }
-        }
-    }
-
-    fun refreshMissions() {
-        viewModelScope.launch {
-            repository.refreshMissionSet()
-                .onSuccess {
-                    _snackbarEvents.emit("New missions deployed!")
-                }
-                .onFailure { err ->
-                    _snackbarEvents.emit(err.message ?: "Complete active missions first")
-                }
-        }
-    }
-
-    fun unlockOrEquipSkin(skinId: String) {
-        viewModelScope.launch {
-            repository.unlockOrEquipSkin(skinId)
-                .onSuccess { msg -> _snackbarEvents.emit(msg) }
-                .onFailure { err -> _snackbarEvents.emit(err.message ?: "Not enough Coins") }
-        }
-    }
-
-    fun upgradeGear(gearType: GearType) {
-        viewModelScope.launch {
-            repository.upgradeGear(gearType)
-                .onSuccess { level ->
-                    _snackbarEvents.emit("${gearType.title} upgraded to Lv.$level!")
-                }
-                .onFailure { err ->
-                    _snackbarEvents.emit(err.message ?: "Upgrade unavailable")
-                }
-        }
-    }
-
-    fun gearUpgradeCost(currentLevel: Int): Int = repository.gearUpgradeCost(currentLevel)
-
-    fun updateCallsign(name: String) {
-        viewModelScope.launch {
-            repository.updateCallsign(name)
-                .onSuccess { _snackbarEvents.emit("Callsign updated") }
-                .onFailure { err -> _snackbarEvents.emit(err.message ?: "Invalid callsign") }
-        }
-    }
-
-    fun loginOrRegister(
-        callsign: String,
-        gmail: String,
-        gameUid: String,
-        password: String,
-        isRegisterMode: Boolean,
-        onError: (String) -> Unit
-    ) {
-        viewModelScope.launch {
-            repository.loginOrRegisterPlayer(callsign, gmail, gameUid, password, isRegisterMode)
-                .onSuccess { msg -> _snackbarEvents.emit(msg) }
-                .onFailure { err -> onError(err.message ?: "Login failed") }
-        }
-    }
-
-    fun continueAsGuest() {
-        viewModelScope.launch {
-            repository.continueAsGuest()
-        }
-    }
-
     fun updatePlayerIdentity(callsign: String, gmail: String, gameUid: String) {
         viewModelScope.launch {
             repository.updatePlayerIdentity(callsign, gmail, gameUid)
@@ -294,16 +207,15 @@ class FireBattleViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
-    fun logoutAccount() {
-        viewModelScope.launch {
-            repository.logoutAccount()
-        }
-    }
-
     fun toggleImportanceNotice(enabled: Boolean) {
         viewModelScope.launch {
             repository.setImportanceNoticeEnabled(enabled)
-            _snackbarEvents.emit(if (enabled) "Importance Notice enabled" else "Importance Notice muted")
+                .onSuccess {
+                    _snackbarEvents.emit(if (enabled) "Importance Notice enabled" else "Importance Notice muted")
+                }
+                .onFailure { err ->
+                    _snackbarEvents.emit(err.message ?: "Failed to update preference")
+                }
         }
     }
 
@@ -325,27 +237,30 @@ class FireBattleViewModel(application: Application) : AndroidViewModel(applicati
         durationSeconds: Int
     ) {
         viewModelScope.launch {
-            val totalEarned = repository.recordMatchOutcome(
+            repository.recordMatchOutcome(
                 mode = mode,
                 wavesCleared = wavesCleared,
                 kills = kills,
                 coinsCollected = arenaCoinsCollected,
                 victory = victory,
                 durationSeconds = durationSeconds
-            )
-            val totalWaves = uiState.value.configFor(mode).totalWaves
-            val waveBonus = (totalEarned - arenaCoinsCollected).coerceAtLeast(0)
-            _activeMatchResult.value = MatchSummary(
-                mode = mode,
-                totalWaves = totalWaves,
-                wavesCleared = wavesCleared,
-                kills = kills,
-                arenaCoins = arenaCoinsCollected,
-                bonusCoins = waveBonus,
-                totalCoinsEarned = totalEarned,
-                victory = victory,
-                durationSeconds = durationSeconds
-            )
+            ).onSuccess { totalEarned ->
+                val totalWaves = uiState.value.configFor(mode).totalWaves
+                val waveBonus = (totalEarned - arenaCoinsCollected).coerceAtLeast(0)
+                _activeMatchResult.value = MatchSummary(
+                    mode = mode,
+                    totalWaves = totalWaves,
+                    wavesCleared = wavesCleared,
+                    kills = kills,
+                    arenaCoins = arenaCoinsCollected,
+                    bonusCoins = waveBonus,
+                    totalCoinsEarned = totalEarned,
+                    victory = victory,
+                    durationSeconds = durationSeconds
+                )
+            }.onFailure { err ->
+                _snackbarEvents.emit(err.message ?: "Could not save match reward")
+            }
         }
     }
 
@@ -355,12 +270,12 @@ class FireBattleViewModel(application: Application) : AndroidViewModel(applicati
 
     // --- Admin Actions ---
 
-    fun adminAdjustCoins(amount: Int, isGrant: Boolean, reason: String) {
+    fun adminAdjustPlayerCoins(targetUserId: String, amount: Int, isGrant: Boolean, reason: String) {
         viewModelScope.launch {
-            repository.adminAdjustCoins(amount, isGrant, reason)
+            repository.adminAdjustPlayerCoins(targetUserId, amount, isGrant, reason)
                 .onSuccess { newBal ->
                     val verb = if (isGrant) "Added" else "Deducted"
-                    _snackbarEvents.emit("$verb $amount Coins • Balance: $newBal Coins")
+                    _snackbarEvents.emit("$verb $amount Coins • New Balance: $newBal Coins")
                 }
                 .onFailure { err ->
                     _snackbarEvents.emit(err.message ?: "Coin adjustment failed")
@@ -378,54 +293,54 @@ class FireBattleViewModel(application: Application) : AndroidViewModel(applicati
     ) {
         viewModelScope.launch {
             repository.adminCreateEsportMatch(categoryId, title, mapName, entryFee, prizePool, status)
-                .onSuccess { _snackbarEvents.emit("Match '$title' published!") }
+                .onSuccess { _snackbarEvents.emit("Match '$title' published to all players!") }
                 .onFailure { err -> _snackbarEvents.emit(err.message ?: "Could not create match") }
         }
     }
 
-    fun adminDeleteEsportMatch(matchId: Long) {
+    fun adminUpdateMatchStatus(matchId: String, status: String) {
+        viewModelScope.launch {
+            repository.adminUpdateMatchStatus(matchId, status)
+                .onSuccess { _snackbarEvents.emit("Match updated to $status") }
+                .onFailure { err -> _snackbarEvents.emit(err.message ?: "Update failed") }
+        }
+    }
+
+    fun adminDeleteEsportMatch(matchId: String) {
         viewModelScope.launch {
             repository.adminDeleteEsportMatch(matchId)
-            _snackbarEvents.emit("Match removed")
+                .onSuccess { _snackbarEvents.emit("Match removed") }
+                .onFailure { err -> _snackbarEvents.emit(err.message ?: "Failed to remove match") }
         }
     }
 
-    fun adminUpdateModeConfig(modeId: String, entryFee: Int, multiplier: Float, waves: Int) {
+    fun adminPublishAnnouncement(title: String, message: String) {
         viewModelScope.launch {
-            repository.adminUpdateModeConfig(modeId, entryFee, multiplier, waves)
-                .onSuccess { _snackbarEvents.emit("Arena mode config saved!") }
-                .onFailure { err -> _snackbarEvents.emit(err.message ?: "Failed to update mode") }
+            repository.adminPublishAnnouncement(title, message)
+                .onSuccess { _snackbarEvents.emit("Announcement sent to all players!") }
+                .onFailure { err -> _snackbarEvents.emit(err.message ?: "Failed to send announcement") }
         }
     }
 
-    fun adminCreateMission(title: String, targetCount: Int, rewardCoins: Int, missionType: String) {
-        viewModelScope.launch {
-            repository.adminCreateMission(title, targetCount, rewardCoins, missionType)
-                .onSuccess { _snackbarEvents.emit("Custom mission added!") }
-                .onFailure { err -> _snackbarEvents.emit(err.message ?: "Failed to add mission") }
-        }
-    }
+    private data class CorePlayerBundle(
+        val profile: PlayerProfile?,
+        val transactions: List<CoinTransactionEntity>,
+        val records: List<MatchRecordEntity>,
+        val joinedIds: Set<String>,
+        val isAdmin: Boolean
+    )
 
-    fun adminDeleteMission(missionId: String) {
-        viewModelScope.launch {
-            repository.adminDeleteMission(missionId)
-            _snackbarEvents.emit("Mission removed")
-        }
-    }
+    private data class SharedArenaBundle(
+        val matches: List<EsportMatchEntity>,
+        val notifications: List<AppNotificationEntity>,
+        val leaderboard: List<LeaderboardEntry>,
+        val adminPlayers: List<PlayerProfile>,
+        val mode: ArenaMode
+    )
 
-    fun adminUpdatePin(newPin: String) {
-        viewModelScope.launch {
-            repository.adminUpdatePin(newPin)
-                .onSuccess { _snackbarEvents.emit("Admin PIN updated") }
-                .onFailure { err -> _snackbarEvents.emit(err.message ?: "Invalid PIN") }
-        }
-    }
-
-    fun adminResetEconomy() {
-        viewModelScope.launch {
-            repository.adminResetEconomy()
-            _snackbarEvents.emit("FireBattle economy reset to starter state")
-        }
+    private companion object {
+        const val TAG = "FireBattleVM"
+        const val STOP_TIMEOUT_MILLIS = 5000L
     }
 }
 

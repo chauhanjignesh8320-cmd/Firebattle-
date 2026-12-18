@@ -187,14 +187,14 @@ fun WalletScreen(
                             ) {
                                 Surface(
                                     shape = RoundedCornerShape(10.dp),
-                                    color = if (tx.isEarn) EmeraldSafe.copy(alpha = 0.16f) else EmberRed.copy(alpha = 0.16f),
+                                    color = if (tx.earn) EmeraldSafe.copy(alpha = 0.16f) else EmberRed.copy(alpha = 0.16f),
                                     modifier = Modifier.size(38.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
-                                            imageVector = if (tx.isEarn) Icons.Default.ArrowDownward else Icons.Default.ArrowUpward,
+                                            imageVector = if (tx.earn) Icons.Default.ArrowDownward else Icons.Default.ArrowUpward,
                                             contentDescription = null,
-                                            tint = if (tx.isEarn) EmeraldSafe else EmberRed,
+                                            tint = if (tx.earn) EmeraldSafe else EmberRed,
                                             modifier = Modifier.size(20.dp)
                                         )
                                     }
@@ -203,16 +203,16 @@ fun WalletScreen(
                                 Column {
                                     Text(tx.title, style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                                     Text(
-                                        dateFormatter.format(Date(tx.timestamp)),
+                                        dateFormatter.format(Date(tx.timestampMillis())),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = TextSecondary
                                     )
                                 }
                             }
                             Text(
-                                text = "${if (tx.isEarn) "+" else "-"}${tx.amount} Coins",
+                                text = "${if (tx.earn) "+" else "-"}${tx.amount} Coins",
                                 style = MaterialTheme.typography.titleMedium,
-                                color = if (tx.isEarn) FireCoinGold else EmberRed
+                                color = if (tx.earn) FireCoinGold else EmberRed
                             )
                         }
                     }
