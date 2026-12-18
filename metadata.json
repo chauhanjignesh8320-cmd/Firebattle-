@@ -1,0 +1,6 @@
+{
+  "name": "FireBattle",
+  "description": "Arcade fire-arena battle game with virtual FireCoins, daily missions, and an armory upgrade shop.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
