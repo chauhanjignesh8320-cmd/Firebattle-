@@ -1,10 +1,6 @@
 package com.example.ui.screens
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.widget.Toast
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,22 +18,30 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.AdminPanelSettings
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.CardGiftcard
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.QrCode2
+import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.Contacts
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -45,14 +49,11 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,40 +65,50 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.AppNotificationEntity
 import com.example.data.CoinPayRepository
-import com.example.data.CoinTransferEntity
 import com.example.data.PayHandleEntity
 import com.example.ui.CoinPayUiState
-import com.example.ui.theme.CanvasBg
+import com.example.ui.theme.AvatarBlue
+import com.example.ui.theme.AvatarIndigo
+import com.example.ui.theme.AvatarOrange
+import com.example.ui.theme.AvatarTeal
 import com.example.ui.theme.CoinGold
 import com.example.ui.theme.CoinGoldDeep
 import com.example.ui.theme.CoinGoldSoft
 import com.example.ui.theme.DangerRed
-import com.example.ui.theme.DangerRedSoft
 import com.example.ui.theme.InkPrimary
 import com.example.ui.theme.InkSecondary
 import com.example.ui.theme.NaviEmerald
 import com.example.ui.theme.NaviEmeraldDark
 import com.example.ui.theme.NaviEmeraldSoft
+import com.example.ui.theme.NaviForestIcon
+import com.example.ui.theme.NaviHeroBottom
+import com.example.ui.theme.NaviHeroTop
+import com.example.ui.theme.NaviMintCircle
+import com.example.ui.theme.NaviPlum
 import com.example.ui.theme.NaviPurple
-import com.example.ui.theme.NaviPurpleDark
 import com.example.ui.theme.NaviPurpleSoft
+import com.example.ui.theme.NaviReferChipBg
+import com.example.ui.theme.NaviReferChipBorder
+import com.example.ui.theme.NaviReminderBg
 import com.example.ui.theme.OutlineMist
 import com.example.ui.theme.SurfaceWhite
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+private val SuggestedAvatarColors = listOf(AvatarOrange, AvatarIndigo, AvatarBlue, AvatarTeal)
 
 @Composable
 fun HomeScreen(
@@ -113,74 +124,309 @@ fun HomeScreen(
 ) {
     val context = LocalContext.current
     var showNotifications by remember { mutableStateOf(false) }
+    var showBalanceDialog by remember { mutableStateOf(false) }
+    var showReminderBanner by remember { mutableStateOf(true) }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(CanvasBg)
+            .background(SurfaceWhite)
     ) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 680.dp)
                 .align(Alignment.TopCenter),
-            contentPadding = PaddingValues(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            contentPadding = PaddingValues(bottom = if (showReminderBanner) 86.dp else 20.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
+            // 1. Pastel Lavender Navi-Style Hero Header
             item {
-                HomeHeaderSection(
+                NaviHeroBanner(
                     uiState = uiState,
-                    onCopyHandle = {
-                        val handle = uiState.profile.displayHandle
-                        if (handle.isNotBlank()) {
-                            copyToClipboard(context, "CoinPay ID", handle)
+                    onProfileClick = {
+                        if (uiState.isAdmin) onOpenAdmin()
+                        else if (uiState.profile.displayHandle.isNotBlank()) {
+                            copyToClipboard(context, "CoinPay ID", uiState.profile.displayHandle)
                         }
                     },
-                    onOpenAdmin = onOpenAdmin,
-                    onOpenNotifications = {
+                    onCoinsClick = { showBalanceDialog = true },
+                    onNotificationsClick = {
                         showNotifications = true
                         onMarkNotificationsRead()
                     },
-                    onSendCoins = { onPayFriend(null) },
-                    onOpenWallet = onOpenWallet
+                    onPayNowClick = { onPayFriend(null) }
                 )
             }
 
+            // 2. Full-width Deep Plum "Scan & pay" CTA Pill
             item {
-                QuickActionsSection(
-                    onPayFriend = { onPayFriend(null) },
-                    onOpenMyQr = onOpenMyQr,
-                    onOpenWallet = onOpenWallet,
-                    onOpenRewards = onOpenRewards
-                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                ) {
+                    Button(
+                        onClick = { onPayFriend(null) },
+                        shape = RoundedCornerShape(32.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = NaviPlum,
+                            contentColor = Color.White
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(54.dp)
+                            .testTag("home_scan_pay_btn")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.QrCodeScanner,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = "Scan & pay",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
             }
 
+            // 3. Four Circular Mint-Green Quick Action Icons
             item {
-                DailyRewardBannerCard(
-                    canClaim = uiState.canClaimDailyBonus,
-                    streak = uiState.profile.dailyStreak,
-                    onClaim = onClaimDailyBonus,
-                    onOpenRewards = onOpenRewards
-                )
-            }
-
-            if (uiState.otherPayHandles.isNotEmpty()) {
-                item {
-                    PeopleStripSection(
-                        handles = uiState.otherPayHandles.take(12),
-                        onSelectHandle = { onPayFriend(it.handle) },
-                        onSeeAll = { onPayFriend(null) }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.Top
+                ) {
+                    MintQuickAction(
+                        icon = Icons.Outlined.Contacts,
+                        label = "Pay CoinPay\nfriend",
+                        testTag = "quick_action_pay",
+                        onClick = { onPayFriend(null) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    MintQuickAction(
+                        icon = Icons.Default.AccountBalance,
+                        label = "Redeem to\nUPI ID",
+                        testTag = "quick_action_upi",
+                        onClick = onOpenWallet,
+                        modifier = Modifier.weight(1f)
+                    )
+                    MintQuickAction(
+                        icon = Icons.Default.QrCode2,
+                        label = "My QR &\nlink",
+                        testTag = "quick_action_qr",
+                        onClick = onOpenMyQr,
+                        modifier = Modifier.weight(1f)
+                    )
+                    MintQuickAction(
+                        icon = Icons.Outlined.AccountBalanceWallet,
+                        label = "Check\nbalance",
+                        testTag = "quick_action_balance",
+                        onClick = { showBalanceDialog = true },
+                        modifier = Modifier.weight(1f)
                     )
                 }
             }
 
+            // 4. Compact Action Pills Row (My QR | Copy ID | Share -> +50C | UPI ₹)
             item {
-                RecentTransfersSection(
-                    currentUserId = uiState.profile.userId,
-                    transfers = uiState.transfers.take(4),
-                    onSeeAll = onOpenHistory,
-                    onPayNow = { onPayFriend(null) }
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    item {
+                        CompactActionPill(
+                            icon = Icons.Default.QrCode2,
+                            text = "My QR",
+                            onClick = onOpenMyQr,
+                            testTag = "chip_my_qr"
+                        )
+                    }
+                    item {
+                        CompactActionPill(
+                            icon = Icons.Default.ContentCopy,
+                            text = "Copy ID",
+                            onClick = {
+                                val handle = uiState.profile.displayHandle
+                                if (handle.isNotBlank()) {
+                                    copyToClipboard(context, "CoinPay ID", handle)
+                                }
+                            },
+                            testTag = "chip_copy_id"
+                        )
+                    }
+                    item {
+                        CompactActionPill(
+                            icon = Icons.AutoMirrored.Filled.Send,
+                            text = "Share → +${CoinPayRepository.REFERRAL_REWARD_COINS}C",
+                            bgColor = NaviReferChipBg,
+                            borderColor = NaviReferChipBorder,
+                            textColor = NaviPlum,
+                            onClick = onOpenRewards,
+                            testTag = "chip_refer_share"
+                        )
+                    }
+                    item {
+                        CompactActionPill(
+                            icon = Icons.Default.AccountBalanceWallet,
+                            text = "UPI Cash",
+                            onClick = onOpenWallet,
+                            testTag = "chip_upi_cash"
+                        )
+                    }
+                }
+            }
+
+            // 5. "Next for you" Carousel Section
+            item {
+                NextForYouSection(
+                    canClaimDaily = uiState.canClaimDailyBonus,
+                    onPayClick = { onPayFriend(null) },
+                    onDailyClick = onClaimDailyBonus,
+                    onReferClick = onOpenRewards
                 )
+            }
+
+            // 6. "Suggested payments" Monogram Avatars Row
+            item {
+                SuggestedPaymentsSection(
+                    handles = uiState.otherPayHandles,
+                    onSelectHandle = { onPayFriend(it.handle) },
+                    onViewAll = { onPayFriend(null) }
+                )
+            }
+
+            // 7. Quick History preview shortcut
+            item {
+                Surface(
+                    color = SurfaceWhite,
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, OutlineMist),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .clickable { onOpenHistory() }
+                        .testTag("home_history_shortcut")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Recent activity (${uiState.transfers.size} transfers)",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = InkPrimary,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Balance: ${uiState.profile.coins} Coins • ${CoinPayRepository.formatInrFromCoins(uiState.profile.coins)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = InkSecondary
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .background(NaviPlum, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = "View history",
+                                tint = Color.White,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 8. Floating Bottom Reminder Strip (Navi-style above bottom nav)
+        if (showReminderBanner) {
+            Surface(
+                color = NaviReminderBg,
+                tonalElevation = 2.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 680.dp)
+                    .align(Alignment.BottomCenter)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (uiState.canClaimDailyBonus) {
+                                "Claim your daily Coins"
+                            } else {
+                                "Invite friends & earn 50 Coins"
+                            },
+                            style = MaterialTheme.typography.titleSmall,
+                            color = InkPrimary,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = if (uiState.canClaimDailyBonus) {
+                                "Day ${uiState.profile.dailyStreak + 1} streak bonus is ready"
+                            } else {
+                                "1 Refer = ₹5 worth of Coins"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = InkSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(
+                        onClick = {
+                            if (uiState.canClaimDailyBonus) onClaimDailyBonus() else onOpenRewards()
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = NaviPlum,
+                            contentColor = Color.White
+                        ),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+                        modifier = Modifier
+                            .height(48.dp)
+                            .testTag("home_reminder_cta_btn")
+                    ) {
+                        Text(
+                            text = if (uiState.canClaimDailyBonus) "Claim" else "Invite",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    IconButton(
+                        onClick = { showReminderBanner = false },
+                        modifier = Modifier.testTag("home_reminder_dismiss_btn")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Dismiss reminder",
+                            tint = InkPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
             }
         }
     }
@@ -191,161 +437,30 @@ fun HomeScreen(
             onDismiss = { showNotifications = false }
         )
     }
-}
 
-@Composable
-private fun HomeHeaderSection(
-    uiState: CoinPayUiState,
-    onCopyHandle: () -> Unit,
-    onOpenAdmin: () -> Unit,
-    onOpenNotifications: () -> Unit,
-    onSendCoins: () -> Unit,
-    onOpenWallet: () -> Unit
-) {
-    val inrValue = CoinPayRepository.formatInrFromCoins(uiState.profile.coins)
-    Box(
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(190.dp)
-                .background(
-                    Brush.verticalGradient(listOf(NaviPurpleDark, NaviPurple)),
-                    shape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
+    if (showBalanceDialog) {
+        AlertDialog(
+            onDismissRequest = { showBalanceDialog = false },
+            containerColor = SurfaceWhite,
+            title = {
+                Text(
+                    text = "CoinPay Wallet Balance",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = InkPrimary,
+                    fontWeight = FontWeight.Bold
                 )
-        )
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Image(
-                        painter = painterResource(id = R.drawable.img_coinpay_icon_1797683256618),
-                        contentDescription = stringResource(R.string.cd_coinpay_logo),
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Column {
-                        Text(
-                            text = stringResource(R.string.app_name),
-                            style = MaterialTheme.typography.titleLarge,
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "Hi, ${uiState.profile.callsign}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color.White.copy(alpha = 0.82f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (uiState.isAdmin) {
-                        IconButton(
-                            onClick = onOpenAdmin,
-                            modifier = Modifier.testTag("home_admin_button")
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(
+                        color = NaviHeroTop,
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.AdminPanelSettings,
-                                contentDescription = "Open Admin Console",
-                                tint = CoinGold
-                            )
-                        }
-                    }
-                    IconButton(
-                        onClick = onOpenNotifications,
-                        modifier = Modifier.testTag("home_notifications_button")
-                    ) {
-                        BadgedBox(
-                            badge = {
-                                if (uiState.unreadNotificationsCount > 0) {
-                                    Badge(
-                                        containerColor = CoinGold,
-                                        contentColor = InkPrimary
-                                    ) {
-                                        Text("${uiState.unreadNotificationsCount}")
-                                    }
-                                }
-                            }
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Notifications,
-                                contentDescription = stringResource(R.string.cd_notifications),
-                                tint = Color.White
-                            )
-                        }
-                    }
-                }
-            }
-
-            if (uiState.profile.displayHandle.isNotBlank()) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Surface(
-                    color = Color.White.copy(alpha = 0.14f),
-                    shape = RoundedCornerShape(20.dp),
-                    modifier = Modifier
-                        .clickable { onCopyHandle() }
-                        .testTag("home_copy_handle_chip")
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "ID: ${uiState.profile.displayHandle}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = Color.White
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Icon(
-                            imageVector = Icons.Default.ContentCopy,
-                            contentDescription = "Copy CoinPay ID",
-                            tint = Color.White.copy(alpha = 0.9f),
-                            modifier = Modifier.size(14.dp)
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
-                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(18.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text(
-                                text = "CoinPay Wallet Balance",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = InkSecondary
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
                                     imageVector = Icons.Default.MonetizationOn,
@@ -355,298 +470,385 @@ private fun HomeHeaderSection(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "${uiState.profile.coins}",
-                                    style = MaterialTheme.typography.displayLarge,
-                                    color = InkPrimary,
+                                    text = "${uiState.profile.coins} Coins",
+                                    style = MaterialTheme.typography.headlineLarge,
+                                    color = NaviPlum,
                                     fontWeight = FontWeight.Bold
                                 )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = "Coins",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = InkSecondary
-                                )
                             }
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "Redeem value: ${CoinPayRepository.formatInrFromCoins(uiState.profile.coins)} (10 Coins = ₹1)",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = NaviEmeraldDark,
+                                fontWeight = FontWeight.SemiBold
+                            )
                         }
-                        Surface(
-                            color = NaviEmeraldSoft,
-                            shape = RoundedCornerShape(14.dp)
+                    }
+                    if (uiState.profile.displayHandle.isNotBlank()) {
+                        Text(
+                            text = "Your CoinPay ID: ${uiState.profile.displayHandle}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = InkSecondary
+                        )
+                    }
+                }
+            },
+            dismissButton = {
+                Button(
+                    onClick = { showBalanceDialog = false },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = NaviPurpleSoft,
+                        contentColor = NaviPurple
+                    )
+                ) {
+                    Text("Close")
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showBalanceDialog = false
+                        onOpenWallet()
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = NaviEmerald,
+                        contentColor = Color.White
+                    )
+                ) {
+                    Text("UPI Redeem")
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun NaviHeroBanner(
+    uiState: CoinPayUiState,
+    onProfileClick: () -> Unit,
+    onCoinsClick: () -> Unit,
+    onNotificationsClick: () -> Unit,
+    onPayNowClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(NaviHeroTop, Color(0xFFFDFBFF), NaviHeroBottom)
+                )
+            )
+            .padding(horizontal = 16.dp, vertical = 14.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            // Top bar inside banner: Left profile/admin icon, Right Coin badge + Bell
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Surface(
+                    color = SurfaceWhite,
+                    shape = CircleShape,
+                    shadowElevation = 2.dp,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .clickable { onProfileClick() }
+                        .testTag("home_profile_chip")
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(
+                                imageVector = if (uiState.isAdmin) Icons.Default.AdminPanelSettings else Icons.Outlined.Person,
+                                contentDescription = if (uiState.isAdmin) "Admin Console" else "Copy CoinPay ID",
+                                tint = if (uiState.isAdmin) NaviPlum else InkPrimary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = if (uiState.isAdmin) "ADMIN" else "ID",
+                                fontSize = 8.sp,
+                                lineHeight = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (uiState.isAdmin) NaviEmeraldDark else InkSecondary
+                            )
+                        }
+                    }
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    // Gold Coin Balance Badge
+                    Surface(
+                        color = SurfaceWhite,
+                        shape = RoundedCornerShape(24.dp),
+                        border = BorderStroke(1.5.dp, CoinGold),
+                        shadowElevation = 2.dp,
+                        modifier = Modifier
+                            .height(48.dp)
+                            .clip(RoundedCornerShape(24.dp))
+                            .clickable { onCoinsClick() }
+                            .testTag("home_coins_badge")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                                horizontalAlignment = Alignment.End
+                            Box(
+                                modifier = Modifier
+                                    .size(26.dp)
+                                    .background(CoinGold, CircleShape),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Text(
-                                    text = inrValue,
-                                    style = MaterialTheme.typography.titleLarge,
-                                    color = NaviEmeraldDark,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = "10 Coins = ₹1",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = NaviEmeraldDark
+                                Icon(
+                                    imageVector = Icons.Default.MonetizationOn,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "${uiState.profile.coins}",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = InkPrimary,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    // Bell Notification Circle with Red Badge
+                    Surface(
+                        color = SurfaceWhite,
+                        shape = CircleShape,
+                        shadowElevation = 2.dp,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .clickable { onNotificationsClick() }
+                            .testTag("home_notifications_button")
                     ) {
-                        Button(
-                            onClick = onSendCoins,
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = NaviPurple,
-                                contentColor = Color.White
-                            ),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                                .testTag("home_send_coins_btn")
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.Send,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Send Coins", maxLines = 1)
-                        }
-                        OutlinedButton(
-                            onClick = onOpenWallet,
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = NaviEmeraldDark),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                                .testTag("home_redeem_upi_btn")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.AccountBalanceWallet,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("UPI Redeem", maxLines = 1)
+                        Box(contentAlignment = Alignment.Center) {
+                            BadgedBox(
+                                badge = {
+                                    if (uiState.unreadNotificationsCount > 0) {
+                                        Badge(
+                                            containerColor = DangerRed,
+                                            contentColor = Color.White
+                                        ) {
+                                            Text("${uiState.unreadNotificationsCount}")
+                                        }
+                                    }
+                                }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Notifications,
+                                    contentDescription = stringResource(R.string.cd_notifications),
+                                    tint = InkPrimary,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
                         }
                     }
                 }
             }
-        }
-    }
-}
 
-@Composable
-private fun QuickActionsSection(
-    onPayFriend: () -> Unit,
-    onOpenMyQr: () -> Unit,
-    onOpenWallet: () -> Unit,
-    onOpenRewards: () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-    ) {
-        Text(
-            text = "Quick Actions",
-            style = MaterialTheme.typography.titleMedium,
-            color = InkPrimary,
-            fontWeight = FontWeight.Bold
-        )
-        Spacer(modifier = Modifier.height(10.dp))
-        Card(
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
-            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Festival Badge Pill
+            Surface(
+                color = NaviEmeraldSoft,
+                shape = RoundedCornerShape(18.dp),
+                border = BorderStroke(1.dp, NaviEmerald.copy(alpha = 0.4f))
             ) {
-                QuickActionTile(
-                    icon = Icons.AutoMirrored.Filled.Send,
-                    label = "Pay Friend",
-                    tint = NaviPurple,
-                    bg = NaviPurpleSoft,
-                    testTag = "quick_action_pay",
-                    onClick = onPayFriend
-                )
-                QuickActionTile(
-                    icon = Icons.Default.QrCode2,
-                    label = "My QR",
-                    tint = NaviEmeraldDark,
-                    bg = NaviEmeraldSoft,
-                    testTag = "quick_action_qr",
-                    onClick = onOpenMyQr
-                )
-                QuickActionTile(
-                    icon = Icons.Default.AccountBalanceWallet,
-                    label = "UPI Cash",
-                    tint = Color(0xFF1D4ED8),
-                    bg = Color(0xFFDBEAFE),
-                    testTag = "quick_action_upi",
-                    onClick = onOpenWallet
-                )
-                QuickActionTile(
-                    icon = Icons.Default.CardGiftcard,
-                    label = "Refer +50",
-                    tint = CoinGoldDeep,
-                    bg = CoinGoldSoft,
-                    testTag = "quick_action_refer",
-                    onClick = onOpenRewards
-                )
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Star,
+                        contentDescription = null,
+                        tint = CoinGoldDeep,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = "CASHBACK FESTIVAL",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = NaviForestIcon,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.sp
+                    )
+                }
             }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Text(
+                text = "Get 5% cashback",
+                style = MaterialTheme.typography.headlineLarge,
+                color = InkPrimary,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = "ON ALL COIN TRANSFERS & OFFERS",
+                style = MaterialTheme.typography.labelSmall,
+                color = InkSecondary,
+                letterSpacing = 1.2.sp,
+                textAlign = TextAlign.Center
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // White floating "Pay now >>" pill
+            Surface(
+                color = SurfaceWhite,
+                shape = RoundedCornerShape(14.dp),
+                shadowElevation = 2.dp,
+                modifier = Modifier
+                    .height(48.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable { onPayNowClick() }
+                    .testTag("home_hero_pay_now_btn")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 22.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(16.dp)
+                            .background(NaviEmeraldSoft, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(9.dp)
+                                .background(NaviEmerald, CircleShape)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = "Pay now",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = NaviPlum,
+                        fontWeight = FontWeight.Bold,
+                        textDecoration = TextDecoration.Underline
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = null,
+                        tint = NaviPlum,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
         }
     }
 }
 
 @Composable
-private fun QuickActionTile(
+private fun MintQuickAction(
     icon: ImageVector,
     label: String,
-    tint: Color,
-    bg: Color,
     testTag: String,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
+        modifier = modifier
             .clip(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 6.dp)
+            .padding(vertical = 4.dp)
             .testTag(testTag)
     ) {
         Box(
             modifier = Modifier
-                .size(50.dp)
-                .background(bg, RoundedCornerShape(16.dp)),
+                .size(62.dp)
+                .background(NaviMintCircle, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
-                contentDescription = label,
-                tint = tint,
-                modifier = Modifier.size(24.dp)
+                contentDescription = label.replace("\n", " "),
+                tint = NaviForestIcon,
+                modifier = Modifier.size(28.dp)
             )
         }
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelMedium,
             color = InkPrimary,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            textAlign = TextAlign.Center
+            fontWeight = FontWeight.Medium,
+            textAlign = TextAlign.Center,
+            lineHeight = 16.sp
         )
     }
 }
 
 @Composable
-private fun DailyRewardBannerCard(
-    canClaim: Boolean,
-    streak: Int,
-    onClaim: () -> Unit,
-    onOpenRewards: () -> Unit
+private fun CompactActionPill(
+    icon: ImageVector,
+    text: String,
+    bgColor: Color = SurfaceWhite,
+    borderColor: Color = OutlineMist,
+    textColor: Color = InkPrimary,
+    onClick: () -> Unit,
+    testTag: String
 ) {
-    Card(
+    Surface(
+        color = bgColor,
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.dp, borderColor),
         modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .clickable { onOpenRewards() },
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            .height(48.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .testTag(testTag)
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(142.dp)
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.img_coinpay_rewards_banner_1797683260039),
-                contentDescription = stringResource(R.string.cd_rewards_banner),
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = InkSecondary,
+                modifier = Modifier.size(16.dp)
             )
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.horizontalGradient(
-                            colors = listOf(
-                                NaviPurpleDark.copy(alpha = 0.92f),
-                                NaviPurple.copy(alpha = 0.72f),
-                                Color.Transparent
-                            )
-                        )
-                    )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelMedium,
+                color = textColor,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1
             )
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.Star,
-                        contentDescription = null,
-                        tint = CoinGold,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = if (streak > 0) "Daily Streak: Day $streak" else "Earn 5% Cashback",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = CoinGold
-                    )
-                }
-                Column {
-                    Text(
-                        text = "Send Coins & Earn Rewards",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Button(
-                        onClick = if (canClaim) onClaim else onOpenRewards,
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (canClaim) NaviEmerald else Color.White.copy(alpha = 0.22f),
-                            contentColor = Color.White
-                        ),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                        modifier = Modifier
-                            .height(48.dp)
-                            .testTag("home_daily_reward_btn")
-                    ) {
-                        Text(
-                            text = if (canClaim) "Claim Daily Coins" else "Refer & Earn 50 Coins",
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                    }
-                }
-            }
         }
     }
 }
 
 @Composable
-private fun PeopleStripSection(
-    handles: List<PayHandleEntity>,
-    onSelectHandle: (PayHandleEntity) -> Unit,
-    onSeeAll: () -> Unit
+private fun NextForYouSection(
+    canClaimDaily: Boolean,
+    onPayClick: () -> Unit,
+    onDailyClick: () -> Unit,
+    onReferClick: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -657,203 +859,266 @@ private fun PeopleStripSection(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "People on CoinPay",
-                style = MaterialTheme.typography.titleMedium,
+                text = "Next for you",
+                style = MaterialTheme.typography.titleLarge,
                 color = InkPrimary,
                 fontWeight = FontWeight.Bold
             )
-            TextButton(onClick = onSeeAll) {
-                Text("Pay Any ID", color = NaviPurple)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(18.dp)
+                        .height(4.dp)
+                        .background(NaviPlum, RoundedCornerShape(2.dp))
+                )
+                Box(
+                    modifier = Modifier
+                        .width(24.dp)
+                        .height(4.dp)
+                        .background(OutlineMist, RoundedCornerShape(2.dp))
+                )
             }
         }
+        Spacer(modifier = Modifier.height(10.dp))
         LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            items(handles, key = { it.handle }) { person ->
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier
-                        .width(68.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { onSelectHandle(person) }
-                        .padding(vertical = 4.dp)
-                ) {
-                    val initials = person.displayName
-                        .split(" ")
-                        .take(2)
-                        .mapNotNull { it.firstOrNull()?.uppercaseChar() }
-                        .joinToString("")
-                        .ifBlank { "C" }
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .background(NaviPurpleSoft, CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = initials,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = NaviPurple,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = person.displayName.substringBefore(" "),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = InkPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center
-                    )
-                }
+            item {
+                PromoCarouselCard(
+                    icon = Icons.Default.Star,
+                    iconBg = NaviEmeraldSoft,
+                    iconTint = NaviForestIcon,
+                    title = "Win 5% instant cashback",
+                    subtitle = "on all transfers of 10+ Coins!",
+                    testTag = "next_card_cashback",
+                    onClick = onPayClick
+                )
+            }
+            item {
+                PromoCarouselCard(
+                    icon = Icons.Default.CardGiftcard,
+                    iconBg = CoinGoldSoft,
+                    iconTint = CoinGoldDeep,
+                    title = if (canClaimDaily) "Daily check-in ready" else "Refer & earn 50 Coins",
+                    subtitle = if (canClaimDaily) "Claim +10 to +25 bonus Coins now!" else "Share your link for ₹5 per friend",
+                    testTag = "next_card_reward",
+                    onClick = if (canClaimDaily) onDailyClick else onReferClick
+                )
             }
         }
     }
 }
 
 @Composable
-private fun RecentTransfersSection(
-    currentUserId: String,
-    transfers: List<CoinTransferEntity>,
-    onSeeAll: () -> Unit,
-    onPayNow: () -> Unit
+private fun PromoCarouselCard(
+    icon: ImageVector,
+    iconBg: Color,
+    iconTint: Color,
+    title: String,
+    subtitle: String,
+    testTag: String,
+    onClick: () -> Unit
+) {
+    Card(
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
+        border = BorderStroke(1.dp, OutlineMist),
+        modifier = Modifier
+            .width(308.dp)
+            .clickable(onClick = onClick)
+            .testTag(testTag)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .background(iconBg, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier.size(26.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = InkPrimary,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = InkSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .background(NaviPlum, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SuggestedPaymentsSection(
+    handles: List<PayHandleEntity>,
+    onSelectHandle: (PayHandleEntity) -> Unit,
+    onViewAll: () -> Unit
 ) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
     ) {
+        Text(
+            text = "Suggested payments",
+            style = MaterialTheme.typography.titleLarge,
+            color = InkPrimary,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(modifier = Modifier.height(12.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.Top
         ) {
-            Text(
-                text = "Recent Coin Transfers",
-                style = MaterialTheme.typography.titleMedium,
-                color = InkPrimary,
-                fontWeight = FontWeight.Bold
-            )
-            TextButton(onClick = onSeeAll) {
-                Text("View All", color = NaviPurple)
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = null,
-                    tint = NaviPurple,
-                    modifier = Modifier.size(16.dp)
-                )
-            }
-        }
-
-        Card(
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
-            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            if (transfers.isEmpty()) {
-                Column(
+            if (handles.isEmpty()) {
+                Surface(
+                    color = NaviHeroTop,
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                        .weight(1f)
+                        .clickable { onViewAll() }
+                        .padding(end = 10.dp)
                 ) {
-                    Text(
-                        text = "No transfers yet",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = InkPrimary,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Send Coins to any @coinpay friend and earn 5% instant cashback!",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = InkSecondary,
-                        textAlign = TextAlign.Center
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Button(
-                        onClick = onPayNow,
-                        colors = ButtonDefaults.buttonColors(containerColor = NaviEmerald),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.height(48.dp)
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Send First Transfer")
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .background(AvatarBlue, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Person,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = "Tap to pay any @coinpay ID",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = InkPrimary,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
                 }
             } else {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    transfers.forEachIndexed { index, transfer ->
-                        val isSent = transfer.senderUid == currentUserId
-                        val peerName = if (isSent) transfer.receiverName else transfer.senderName
-                        val peerHandle = if (isSent) "${transfer.receiverHandle}@coinpay" else "${transfer.senderHandle}@coinpay"
-                        Row(
+                Row(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    handles.take(3).forEachIndexed { idx, person ->
+                        val initials = person.displayName
+                            .split(" ")
+                            .take(2)
+                            .mapNotNull { it.firstOrNull()?.uppercaseChar() }
+                            .joinToString("")
+                            .ifBlank { "CP" }
+                        val circleColor = SuggestedAvatarColors[idx % SuggestedAvatarColors.size]
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                                .width(64.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { onSelectHandle(person) }
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(40.dp)
-                                    .background(
-                                        if (isSent) DangerRedSoft else NaviEmeraldSoft,
-                                        CircleShape
-                                    ),
+                                    .size(56.dp)
+                                    .background(circleColor, CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(
-                                    imageVector = if (isSent) Icons.Default.ArrowUpward else Icons.Default.ArrowDownward,
-                                    contentDescription = if (isSent) "Sent" else "Received",
-                                    tint = if (isSent) DangerRed else NaviEmeraldDark,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = peerName.ifBlank { "CoinUser" },
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = InkPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = peerHandle,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = InkSecondary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            Column(horizontalAlignment = Alignment.End) {
-                                Text(
-                                    text = if (isSent) "-${transfer.amount}" else "+${transfer.amount}",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = if (isSent) DangerRed else NaviEmeraldDark,
+                                    text = initials,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = Color.White,
                                     fontWeight = FontWeight.Bold
                                 )
-                                if (isSent && transfer.cashbackCoins > 0) {
-                                    Text(
-                                        text = "+${transfer.cashbackCoins} CB",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = CoinGoldDeep
-                                    )
-                                } else {
-                                    Text(
-                                        text = formatShortTime(transfer.createdAtMillis()),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = InkSecondary
-                                    )
-                                }
                             }
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = person.displayName.substringBefore(" "),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = InkPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
-                        if (index < transfers.lastIndex) {
-                            HorizontalDivider(
-                                color = OutlineMist,
-                                modifier = Modifier.padding(horizontal = 14.dp)
+                    }
+                }
+            }
+
+            // Outlined "More" circle button matching screenshot
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable { onViewAll() }
+                    .testTag("suggested_more_btn")
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = SurfaceWhite,
+                    border = BorderStroke(1.5.dp, NaviPlum),
+                    modifier = Modifier.size(56.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .background(NaviPlum, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = "See all people",
+                                tint = Color.White,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
@@ -890,7 +1155,7 @@ fun NotificationsDialog(
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     notifications.take(8).forEach { notice ->
                         Surface(
-                            color = CanvasBg,
+                            color = NaviHeroTop,
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -898,7 +1163,7 @@ fun NotificationsDialog(
                                 Text(
                                     text = notice.title,
                                     style = MaterialTheme.typography.titleSmall,
-                                    color = NaviPurple,
+                                    color = NaviPlum,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
@@ -916,7 +1181,7 @@ fun NotificationsDialog(
         confirmButton = {
             Button(
                 onClick = onDismiss,
-                colors = ButtonDefaults.buttonColors(containerColor = NaviPurple)
+                colors = ButtonDefaults.buttonColors(containerColor = NaviPlum)
             ) {
                 Text("Close")
             }
@@ -924,10 +1189,10 @@ fun NotificationsDialog(
     )
 }
 
-internal fun copyToClipboard(context: Context, label: String, text: String) {
-    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    cm.setPrimaryClip(ClipData.newPlainText(label, text))
-    Toast.makeText(context, "$label copied!", Toast.LENGTH_SHORT).show()
+internal fun copyToClipboard(context: android.content.Context, label: String, text: String) {
+    val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+    cm.setPrimaryClip(android.content.ClipData.newPlainText(label, text))
+    android.widget.Toast.makeText(context, "$label copied!", android.widget.Toast.LENGTH_SHORT).show()
 }
 
 internal fun formatShortTime(millis: Long): String {

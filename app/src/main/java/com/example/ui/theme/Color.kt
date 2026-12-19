@@ -29,3 +29,18 @@ val InfoBlueSoft = Color(0xFFDBEAFE)
 val InkPrimary = Color(0xFF111827)
 val InkSecondary = Color(0xFF6B7280)
 val InkMuted = Color(0xFF9CA3AF)
+
+// Navi Home pastel hero & CTA accents
+val NaviPlum = Color(0xFF2B083B)
+val NaviHeroTop = Color(0xFFF3EEFA)
+val NaviHeroBottom = Color(0xFFF6E7FA)
+val NaviMintCircle = Color(0xFFDFF7EA)
+val NaviForestIcon = Color(0xFF064E3B)
+val NaviReferChipBg = Color(0xFFFBF5FF)
+val NaviReferChipBorder = Color(0xFFD9B4F2)
+val NaviReminderBg = Color(0xFFF3F4F6)
+val AvatarBlue = Color(0xFF1D4ED8)
+val AvatarOrange = Color(0xFFC2410C)
+val AvatarIndigo = Color(0xFF0E49B5)
+val AvatarTeal = Color(0xFF0F766E)
+
