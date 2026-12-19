@@ -9,5 +9,5 @@
     <string name="cd_rewards_banner">CoinPay rewards and coins banner</string>
     <string name="cd_qr_code">Personal CoinPay QR code</string>
     <string name="cd_notifications">Notifications</string>
-    <string name="virtual_coins_notice">Coins are in-app virtual reward points transferred between CoinPay users. 10 Coins = ₹1 redemption value via UPI request.</string>
+    <string name="virtual_coins_notice">Scan any shop UPI QR &amp; pay via GPay, PhonePe, Paytm, or BHIM to earn 1 Coin per ₹10. Redeem 10 Coins = ₹1 via UPI request.</string>
 </resources>

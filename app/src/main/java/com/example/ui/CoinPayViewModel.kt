@@ -10,6 +10,8 @@ import com.example.data.CoinTransferEntity
 import com.example.data.CoinTransferResult
 import com.example.data.PayHandleEntity
 import com.example.data.ReferralRewardEntity
+import com.example.data.ShopPaymentEntity
+import com.example.data.ShopPaymentRecordResult
 import com.example.data.UpiRedeemRequestEntity
 import com.example.data.UserProfile
 import com.google.firebase.firestore.FirebaseFirestoreException
@@ -41,10 +43,12 @@ data class CoinPayUiState(
     val transactions: List<CoinTransactionEntity> = emptyList(),
     val referralRewards: List<ReferralRewardEntity> = emptyList(),
     val upiRedeems: List<UpiRedeemRequestEntity> = emptyList(),
+    val shopPayments: List<ShopPaymentEntity> = emptyList(),
     val notifications: List<AppNotificationEntity> = emptyList(),
     val allUsersForAdmin: List<UserProfile> = emptyList(),
     val adminUpiRedeems: List<UpiRedeemRequestEntity> = emptyList(),
-    val adminTransfers: List<CoinTransferEntity> = emptyList()
+    val adminTransfers: List<CoinTransferEntity> = emptyList(),
+    val adminShopPayments: List<ShopPaymentEntity> = emptyList()
 ) {
     val referralLink: String
         get() = CoinPayRepository.buildReferralLink(profile.referralCode)
@@ -83,6 +87,9 @@ class CoinPayViewModel(
     private val _isSendingCoins = MutableStateFlow(false)
     val isSendingCoins: StateFlow<Boolean> = _isSendingCoins.asStateFlow()
 
+    private val _lastShopPaymentResult = MutableStateFlow<ShopPaymentRecordResult?>(null)
+    val lastShopPaymentResult: StateFlow<ShopPaymentRecordResult?> = _lastShopPaymentResult.asStateFlow()
+
     private val isBootstrappedAdminFlow = MutableStateFlow(repository.isBootstrappedAdmin())
     private val isAdminFlow: Flow<Boolean> = combine(
         repository.observeIsAdminDoc(currentUserId),
@@ -98,6 +105,9 @@ class CoinPayViewModel(
     private val adminTransfersFlow: Flow<List<CoinTransferEntity>> = isAdminFlow.flatMapLatest { admin ->
         if (admin) repository.observeAllTransfersForAdmin(currentUserId) else flowOf(emptyList())
     }
+    private val adminShopPaymentsFlow: Flow<List<ShopPaymentEntity>> = isAdminFlow.flatMapLatest { admin ->
+        if (admin) repository.observeAllShopPaymentsForAdmin(currentUserId) else flowOf(emptyList())
+    }
 
     private val userDataFlow = combine(
         repository.observeProfile(currentUserId),
@@ -112,17 +122,19 @@ class CoinPayViewModel(
     private val networkDataFlow = combine(
         repository.observePayHandles(currentUserId),
         repository.observeMyTransfers(currentUserId),
-        repository.observeNotifications(currentUserId)
-    ) { handles, transfers, notifs ->
-        Triple(handles, transfers, notifs)
+        repository.observeNotifications(currentUserId),
+        repository.observeMyShopPayments(currentUserId)
+    ) { handles, transfers, notifs, shopPayments ->
+        NetworkDataBundle(handles, transfers, notifs, shopPayments)
     }
 
     private val adminDataFlow = combine(
         adminUsersFlow,
         adminRedeemsFlow,
-        adminTransfersFlow
-    ) { users, redeems, transfers ->
-        Triple(users, redeems, transfers)
+        adminTransfersFlow,
+        adminShopPaymentsFlow
+    ) { users, redeems, transfers, shopPayments ->
+        AdminDataBundle(users, redeems, transfers, shopPayments)
     }
 
     val uiState: StateFlow<CoinPayUiState> = combine(
@@ -135,15 +147,17 @@ class CoinPayViewModel(
             errorMessage = null,
             isAdmin = user.isAdmin,
             profile = user.profile ?: UserProfile(userId = currentUserId),
-            payHandles = net.first,
-            transfers = net.second,
+            payHandles = net.handles,
+            transfers = net.transfers,
             transactions = user.transactions,
             referralRewards = user.referrals,
             upiRedeems = user.upiRedeems,
-            notifications = net.third,
-            allUsersForAdmin = admin.first,
-            adminUpiRedeems = admin.second,
-            adminTransfers = admin.third
+            shopPayments = net.shopPayments,
+            notifications = net.notifications,
+            allUsersForAdmin = admin.users,
+            adminUpiRedeems = admin.redeems,
+            adminTransfers = admin.transfers,
+            adminShopPayments = admin.shopPayments
         )
     }.catch { error ->
         val firestoreError = generateSequence(error) { it.cause }
@@ -234,6 +248,44 @@ class CoinPayViewModel(
         _lastTransferSuccess.value = null
     }
 
+    fun recordShopPayment(
+        shopName: String,
+        shopUpiId: String,
+        amountInr: Int,
+        txnRef: String,
+        upiVerifiedSuccess: Boolean,
+        utrRef: String
+    ) {
+        if (_isSendingCoins.value) return
+        viewModelScope.launch {
+            _isSendingCoins.value = true
+            repository.recordShopPayment(
+                shopName = shopName,
+                shopUpiId = shopUpiId,
+                amountInr = amountInr,
+                txnRef = txnRef,
+                upiVerifiedSuccess = upiVerifiedSuccess,
+                utrRef = utrRef
+            )
+                .onSuccess { result ->
+                    _lastShopPaymentResult.value = result
+                    if (result.creditedInstantly && result.rewardCoins > 0) {
+                        _snackbarEvents.emit("Payment verified! +${result.rewardCoins} Reward Coins earned!")
+                    } else if (!result.creditedInstantly) {
+                        _snackbarEvents.emit("Submitted for verification! Coins will credit on approval.")
+                    }
+                }
+                .onFailure { err ->
+                    _snackbarEvents.emit(err.message ?: "Could not save shop payment")
+                }
+            _isSendingCoins.value = false
+        }
+    }
+
+    fun clearLastShopPaymentResult() {
+        _lastShopPaymentResult.value = null
+    }
+
     fun claimDailyBonus() {
         viewModelScope.launch {
             repository.claimDailyCheckInReward()
@@ -313,6 +365,16 @@ class CoinPayViewModel(
         }
     }
 
+    fun adminProcessShopPayment(paymentId: String, approveCredit: Boolean, note: String = "") {
+        viewModelScope.launch {
+            repository.adminProcessShopPayment(paymentId, approveCredit, note)
+                .onSuccess {
+                    _snackbarEvents.emit(if (approveCredit) "Approved & Coins credited!" else "Shop payment rejected!")
+                }
+                .onFailure { err -> _snackbarEvents.emit(err.message ?: "Update failed") }
+        }
+    }
+
     fun adminPublishAnnouncement(title: String, message: String) {
         viewModelScope.launch {
             repository.adminPublishAnnouncement(title, message)
@@ -327,6 +389,20 @@ class CoinPayViewModel(
         val referrals: List<ReferralRewardEntity>,
         val upiRedeems: List<UpiRedeemRequestEntity>,
         val isAdmin: Boolean
+    )
+
+    private data class NetworkDataBundle(
+        val handles: List<PayHandleEntity>,
+        val transfers: List<CoinTransferEntity>,
+        val notifications: List<AppNotificationEntity>,
+        val shopPayments: List<ShopPaymentEntity>
+    )
+
+    private data class AdminDataBundle(
+        val users: List<UserProfile>,
+        val redeems: List<UpiRedeemRequestEntity>,
+        val transfers: List<CoinTransferEntity>,
+        val shopPayments: List<ShopPaymentEntity>
     )
 
     private companion object {

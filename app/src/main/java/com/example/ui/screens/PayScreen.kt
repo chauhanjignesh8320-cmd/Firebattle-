@@ -1,6 +1,12 @@
 package com.example.ui.screens
 
+import android.app.Activity
 import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -24,13 +30,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.MonetizationOn
+import androidx.compose.material.icons.filled.CurrencyRupee
 import androidx.compose.material.icons.filled.QrCode2
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -45,6 +52,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -68,52 +76,110 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.CoinPayRepository
-import com.example.data.CoinTransferResult
+import com.example.data.ShopPaymentEntity
+import com.example.data.ShopPaymentRecordResult
 import com.example.ui.CoinPayUiState
 import com.example.ui.theme.CanvasBg
-import com.example.ui.theme.CoinGold
 import com.example.ui.theme.CoinGoldDeep
 import com.example.ui.theme.CoinGoldSoft
+import com.example.ui.theme.DangerRed
+import com.example.ui.theme.DangerRedSoft
 import com.example.ui.theme.InkPrimary
 import com.example.ui.theme.InkSecondary
 import com.example.ui.theme.NaviEmerald
 import com.example.ui.theme.NaviEmeraldDark
 import com.example.ui.theme.NaviEmeraldSoft
+import com.example.ui.theme.NaviHeroTop
+import com.example.ui.theme.NaviPlum
 import com.example.ui.theme.NaviPurple
 import com.example.ui.theme.NaviPurpleDark
 import com.example.ui.theme.NaviPurpleSoft
+import com.example.ui.theme.OutlineMist
 import com.example.ui.theme.SurfaceWhite
 
-private val QuickTransferAmounts = listOf(10, 50, 100, 200, 500)
+private val QuickShopAmountsInr = listOf(20, 50, 100, 200, 500, 1000)
+
+private data class PendingUpiCheck(
+    val shopName: String,
+    val shopUpiId: String,
+    val amountInr: Int,
+    val txnRef: String
+)
 
 @Composable
 fun PayScreen(
     uiState: CoinPayUiState,
-    initialRecipient: String?,
     initialShowQr: Boolean,
-    isSending: Boolean,
-    lastTransferSuccess: CoinTransferResult?,
-    onClearRecipientPrefill: () -> Unit,
-    onSendCoins: (receiverInput: String, amount: Int, note: String) -> Unit,
-    onDismissSuccess: () -> Unit
+    autoLaunchScanner: Boolean,
+    isProcessing: Boolean,
+    lastShopPaymentResult: ShopPaymentRecordResult?,
+    onClearAutoLaunchScanner: () -> Unit,
+    onRecordShopPayment: (
+        shopName: String,
+        shopUpiId: String,
+        amountInr: Int,
+        txnRef: String,
+        upiVerifiedSuccess: Boolean,
+        utrRef: String
+    ) -> Unit,
+    onDismissShopPaymentResult: () -> Unit
 ) {
     val context = LocalContext.current
     var selectedTab by remember(initialShowQr) { mutableIntStateOf(if (initialShowQr) 1 else 0) }
-    var recipientInput by remember { mutableStateOf("") }
-    var amountInput by remember { mutableStateOf("50") }
-    var noteInput by remember { mutableStateOf("") }
+    var showScannerDialog by remember { mutableStateOf(false) }
 
-    LaunchedEffect(initialRecipient) {
-        if (!initialRecipient.isNullOrBlank()) {
-            recipientInput = "${CoinPayRepository.extractHandleSlug(initialRecipient)}@coinpay"
+    var shopUpiId by remember { mutableStateOf("") }
+    var shopName by remember { mutableStateOf("") }
+    var amountInput by remember { mutableStateOf("100") }
+
+    var activeUpiCheck by remember { mutableStateOf<PendingUpiCheck?>(null) }
+    var confirmManualPayment by remember { mutableStateOf<PendingUpiCheck?>(null) }
+
+    LaunchedEffect(autoLaunchScanner) {
+        if (autoLaunchScanner) {
             selectedTab = 0
-            onClearRecipientPrefill()
+            showScannerDialog = true
+            onClearAutoLaunchScanner()
+        }
+    }
+
+    val upiLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { activityResult ->
+        val pending = activeUpiCheck ?: return@rememberLauncherForActivityResult
+        activeUpiCheck = null
+
+        val rawResponse = activityResult.data?.getStringExtra("response").orEmpty()
+        val parsed = parseUpiResponseString(rawResponse)
+        val status = parsed["status"]?.uppercase().orEmpty()
+        val approvalRef = parsed["approvalrefno"] ?: parsed["txnref"] ?: ""
+
+        when {
+            status == "SUCCESS" || status == "TXN_SUCCESS" -> {
+                onRecordShopPayment(
+                    pending.shopName,
+                    pending.shopUpiId,
+                    pending.amountInr,
+                    pending.txnRef,
+                    true,
+                    approvalRef
+                )
+            }
+            status == "FAILURE" || status == "FAILED" ||
+                (activityResult.resultCode == Activity.RESULT_CANCELED && rawResponse.isNotBlank() && status.isNotBlank()) -> {
+                Toast.makeText(context, "UPI payment failed or cancelled • 0 Coins added", Toast.LENGTH_LONG).show()
+            }
+            else -> {
+                // Some UPI apps close without returning a standardized Status extra.
+                // Ask the user to confirm & submit optional UTR for Admin approval.
+                confirmManualPayment = pending
+            }
         }
     }
 
     val parsedAmount = amountInput.toIntOrNull() ?: 0
-    val cashbackPreview = CoinPayRepository.calculateCashbackCoins(parsedAmount)
-    val inrPreview = CoinPayRepository.formatInrFromCoins(parsedAmount)
+    val rewardCoinsPreview = CoinPayRepository.calculateShopRewardCoins(parsedAmount)
+    val cashbackInrPreview = CoinPayRepository.formatInrFromCoins(rewardCoinsPreview)
 
     Box(
         modifier = Modifier
@@ -131,13 +197,13 @@ fun PayScreen(
             item {
                 Column {
                     Text(
-                        text = "Pay & Receive Coins",
+                        text = "Pay at Any Shop & Earn Coins",
                         style = MaterialTheme.typography.headlineMedium,
                         color = InkPrimary,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Balance: ${uiState.profile.coins} Coins (${CoinPayRepository.formatInrFromCoins(uiState.profile.coins)})",
+                        text = "Scan any shop UPI QR (GPay / PhonePe / Paytm / BHIM) • Earn 1 Coin per ₹10",
                         style = MaterialTheme.typography.bodySmall,
                         color = InkSecondary
                     )
@@ -152,16 +218,16 @@ fun PayScreen(
                                 .fillMaxWidth()
                                 .padding(4.dp)
                         ) {
-                            SegmentTab(
-                                title = "Send Coins",
+                            PaySegmentTab(
+                                title = "Scan & Pay Shop",
                                 selected = selectedTab == 0,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .testTag("pay_tab_send"),
+                                    .testTag("pay_tab_shop"),
                                 onClick = { selectedTab = 0 }
                             )
-                            SegmentTab(
-                                title = "My QR & Link",
+                            PaySegmentTab(
+                                title = "My CoinPay ID",
                                 selected = selectedTab == 1,
                                 modifier = Modifier
                                     .weight(1f)
@@ -174,57 +240,51 @@ fun PayScreen(
             }
 
             if (selectedTab == 0) {
-                if (uiState.otherPayHandles.isNotEmpty()) {
-                    item {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                text = "Tap a Friend to Pay",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = InkPrimary,
-                                fontWeight = FontWeight.Bold
-                            )
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                items(uiState.otherPayHandles, key = { it.handle }) { friend ->
-                                    val isSelected = CoinPayRepository.extractHandleSlug(recipientInput) == friend.handle
-                                    Surface(
-                                        color = if (isSelected) NaviPurple else SurfaceWhite,
-                                        shape = RoundedCornerShape(14.dp),
-                                        shadowElevation = 1.dp,
-                                        modifier = Modifier
-                                            .clickable { recipientInput = friend.displayHandle }
-                                            .testTag("pay_friend_chip_${friend.handle}")
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(28.dp)
-                                                    .background(
-                                                        if (isSelected) Color.White.copy(alpha = 0.22f) else NaviPurpleSoft,
-                                                        CircleShape
-                                                    ),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Text(
-                                                    text = friend.displayName.firstOrNull()?.uppercase() ?: "C",
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    color = if (isSelected) Color.White else NaviPurple,
-                                                    fontWeight = FontWeight.Bold
-                                                )
-                                            }
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                            Text(
-                                                text = friend.displayName,
-                                                style = MaterialTheme.typography.labelMedium,
-                                                color = if (isSelected) Color.White else InkPrimary,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                    }
-                                }
+                item {
+                    // Big Deep-Plum Scan Shop QR Card Button
+                    Surface(
+                        color = NaviPlum,
+                        shape = RoundedCornerShape(20.dp),
+                        shadowElevation = 3.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(20.dp))
+                            .clickable { showScannerDialog = true }
+                            .testTag("pay_open_qr_scanner_btn")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp, vertical = 18.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .background(Color.White.copy(alpha = 0.14f), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.QrCodeScanner,
+                                    contentDescription = "Scan shop QR",
+                                    tint = NaviEmerald,
+                                    modifier = Modifier.size(26.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(14.dp))
+                            Column {
+                                Text(
+                                    text = "Scan Shop QR Code",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "Use camera or pick QR photo from gallery",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color.White.copy(alpha = 0.8f)
+                                )
                             }
                         }
                     }
@@ -244,100 +304,154 @@ fun PayScreen(
                             verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
                             OutlinedTextField(
-                                value = recipientInput,
-                                onValueChange = { recipientInput = it },
-                                label = { Text("Recipient CoinPay ID or Pay Link") },
-                                placeholder = { Text("friend_1234@coinpay") },
+                                value = shopUpiId,
+                                onValueChange = { shopUpiId = it },
+                                label = { Text("Shopkeeper UPI ID") },
+                                placeholder = { Text("kirana@okicici or 9876543210@ybl") },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Default.Storefront,
+                                        contentDescription = null,
+                                        tint = NaviPurple
+                                    )
+                                },
                                 singleLine = true,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .testTag("pay_recipient_input")
+                                    .testTag("shop_upi_id_input")
+                            )
+
+                            OutlinedTextField(
+                                value = shopName,
+                                onValueChange = { if (it.length <= 60) shopName = it },
+                                label = { Text("Shop Name (auto-filled from QR)") },
+                                placeholder = { Text("Shree Ganesh Kirana") },
+                                singleLine = true,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("shop_name_input")
                             )
 
                             OutlinedTextField(
                                 value = amountInput,
                                 onValueChange = { next ->
-                                    if (next.length <= 4 && next.all { it.isDigit() }) {
+                                    if (next.length <= 6 && next.all { it.isDigit() }) {
                                         amountInput = next
                                     }
                                 },
-                                label = { Text("Coins to Send (max ${CoinPayRepository.MAX_TRANSFER_COINS})") },
+                                label = { Text("Payment Amount (₹)") },
                                 leadingIcon = {
                                     Icon(
-                                        imageVector = Icons.Default.MonetizationOn,
+                                        imageVector = Icons.Default.CurrencyRupee,
                                         contentDescription = null,
-                                        tint = CoinGold
+                                        tint = NaviEmeraldDark
                                     )
                                 },
                                 supportingText = {
-                                    Text(
-                                        text = if (parsedAmount > 0) "Value: $inrPreview (10 Coins = ₹1)" else "Enter 1 to ${CoinPayRepository.MAX_TRANSFER_COINS} Coins"
-                                    )
+                                    Text("Pay ₹10 or more at any shop to earn Coins")
                                 },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 singleLine = true,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .testTag("pay_amount_input")
+                                    .testTag("shop_amount_input")
                             )
 
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                items(QuickTransferAmounts) { amt ->
+                                items(QuickShopAmountsInr) { amt ->
                                     FilterChip(
                                         selected = parsedAmount == amt,
                                         onClick = { amountInput = amt.toString() },
-                                        label = { Text("$amt") },
+                                        label = { Text("₹$amt") },
                                         colors = FilterChipDefaults.filterChipColors(
                                             selectedContainerColor = NaviPurpleSoft,
                                             selectedLabelColor = NaviPurple
                                         ),
-                                        modifier = Modifier.testTag("pay_quick_amount_$amt")
+                                        modifier = Modifier.testTag("shop_quick_amount_$amt")
                                     )
                                 }
                             }
 
-                            OutlinedTextField(
-                                value = noteInput,
-                                onValueChange = { if (it.length <= 80) noteInput = it },
-                                label = { Text("Note (optional)") },
-                                placeholder = { Text("Thanks, treat, split...") },
-                                singleLine = true,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("pay_note_input")
-                            )
-
                             Surface(
-                                color = if (cashbackPreview > 0) CoinGoldSoft else NaviEmeraldSoft,
+                                color = if (rewardCoinsPreview > 0) CoinGoldSoft else NaviHeroTop,
                                 shape = RoundedCornerShape(14.dp),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.CardGiftcard,
                                         contentDescription = null,
-                                        tint = if (cashbackPreview > 0) CoinGoldDeep else NaviEmeraldDark,
-                                        modifier = Modifier.size(20.dp)
+                                        tint = if (rewardCoinsPreview > 0) CoinGoldDeep else NaviPurple,
+                                        modifier = Modifier.size(22.dp)
                                     )
-                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Spacer(modifier = Modifier.width(10.dp))
                                     Text(
-                                        text = if (cashbackPreview > 0) {
-                                            "Instant 5% Cashback! You'll get +$cashbackPreview Coins back."
+                                        text = if (rewardCoinsPreview > 0) {
+                                            "Earn +$rewardCoinsPreview Coins ($cashbackInrPreview cashback) when this ₹$parsedAmount UPI payment succeeds!"
                                         } else {
-                                            "Send 10+ Coins to unlock 5% instant cashback (up to 25 Coins)!"
+                                            "Enter ₹10+ to earn reward Coins (max 500 Coins/payment)."
                                         },
                                         style = MaterialTheme.typography.labelMedium,
-                                        color = if (cashbackPreview > 0) CoinGoldDeep else NaviEmeraldDark
+                                        color = if (rewardCoinsPreview > 0) CoinGoldDeep else NaviPurple
                                     )
                                 }
                             }
 
                             Button(
-                                onClick = { onSendCoins(recipientInput, parsedAmount, noteInput) },
-                                enabled = !isSending && recipientInput.isNotBlank() && parsedAmount > 0,
+                                onClick = {
+                                    val cleanUpi = shopUpiId.trim().lowercase()
+                                    if (!CoinPayRepository.isValidUpiId(cleanUpi)) {
+                                        Toast.makeText(
+                                            context,
+                                            "Enter a valid shop UPI ID or scan QR code",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                        return@Button
+                                    }
+                                    if (parsedAmount !in 1..CoinPayRepository.MAX_SHOP_PAYMENT_INR) {
+                                        Toast.makeText(
+                                            context,
+                                            "Enter a valid ₹ amount (1–${CoinPayRepository.MAX_SHOP_PAYMENT_INR})",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                        return@Button
+                                    }
+                                    val cleanShop = shopName.trim()
+                                        .ifBlank { cleanUpi.substringBefore('@').replaceFirstChar { it.uppercase() } }
+                                    val txnRef = "CP_${System.currentTimeMillis()}"
+                                    val upiUri = Uri.Builder()
+                                        .scheme("upi")
+                                        .authority("pay")
+                                        .appendQueryParameter("pa", cleanUpi)
+                                        .appendQueryParameter("pn", cleanShop)
+                                        .appendQueryParameter("am", "$parsedAmount.00")
+                                        .appendQueryParameter("cu", "INR")
+                                        .appendQueryParameter("tr", txnRef)
+                                        .appendQueryParameter("tn", "CoinPay Shop Payment")
+                                        .build()
+                                    val intent = Intent(Intent.ACTION_VIEW, upiUri)
+                                    val chooser = Intent.createChooser(intent, "Pay ₹$parsedAmount via UPI App")
+                                    try {
+                                        activeUpiCheck = PendingUpiCheck(
+                                            shopName = cleanShop,
+                                            shopUpiId = cleanUpi,
+                                            amountInr = parsedAmount,
+                                            txnRef = txnRef
+                                        )
+                                        upiLauncher.launch(chooser)
+                                    } catch (_: Exception) {
+                                        activeUpiCheck = null
+                                        Toast.makeText(
+                                            context,
+                                            "No UPI app found (install GPay, PhonePe, Paytm, or BHIM)",
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    }
+                                },
+                                enabled = !isProcessing && shopUpiId.isNotBlank() && parsedAmount > 0,
                                 shape = RoundedCornerShape(16.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = NaviEmerald,
@@ -345,32 +459,57 @@ fun PayScreen(
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(52.dp)
-                                    .testTag("pay_send_submit_btn")
+                                    .height(54.dp)
+                                    .testTag("shop_pay_upi_submit_btn")
                             ) {
-                                if (isSending) {
+                                if (isProcessing) {
                                     CircularProgressIndicator(
                                         color = Color.White,
                                         strokeWidth = 2.5.dp,
                                         modifier = Modifier.size(20.dp)
                                     )
                                     Spacer(modifier = Modifier.width(10.dp))
-                                    Text("Sending Coins...")
+                                    Text("Recording payment...")
                                 } else {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.Send,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        text = if (parsedAmount > 0) "Pay $parsedAmount Coins" else "Send Coins",
+                                        text = if (parsedAmount > 0) "Pay ₹$parsedAmount via UPI App" else "Pay via UPI App",
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
                             }
                         }
+                    }
+                }
+
+                item {
+                    Text(
+                        text = "My Shop Payments (${uiState.shopPayments.size})",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = InkPrimary,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                if (uiState.shopPayments.isEmpty()) {
+                    item {
+                        Surface(
+                            color = SurfaceWhite,
+                            shape = RoundedCornerShape(16.dp),
+                            border = BorderStroke(1.dp, OutlineMist),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "Scan a shop QR and pay via GPay/PhonePe/Paytm to start earning Coins!",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = InkSecondary,
+                                modifier = Modifier.padding(18.dp)
+                            )
+                        }
+                    }
+                } else {
+                    items(uiState.shopPayments.take(8), key = { it.id }) { pay ->
+                        ShopPaymentStatusRow(pay)
                     }
                 }
             } else {
@@ -403,7 +542,7 @@ fun PayScreen(
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = "Receive CoinPay Coins",
+                                        text = "My CoinPay Profile QR",
                                         style = MaterialTheme.typography.labelMedium,
                                         color = NaviPurple,
                                         fontWeight = FontWeight.Bold
@@ -453,9 +592,7 @@ fun PayScreen(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 OutlinedButton(
-                                    onClick = {
-                                        copyToClipboard(context, "Pay Link", uiState.payLink)
-                                    },
+                                    onClick = { copyToClipboard(context, "Pay Link", uiState.payLink) },
                                     shape = RoundedCornerShape(14.dp),
                                     modifier = Modifier
                                         .weight(1f)
@@ -468,7 +605,7 @@ fun PayScreen(
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Copy Link")
+                                    Text("Copy")
                                 }
                                 Button(
                                     onClick = {
@@ -476,10 +613,10 @@ fun PayScreen(
                                             type = "text/plain"
                                             putExtra(
                                                 Intent.EXTRA_TEXT,
-                                                "Send me virtual Coins on CoinPay!\nID: ${uiState.profile.displayHandle}\nLink: ${uiState.payLink}"
+                                                "Join me on CoinPay & earn Coins on every shop UPI payment!\nMy Code: ${uiState.profile.referralCode}\n${uiState.referralLink}"
                                             )
                                         }
-                                        context.startActivity(Intent.createChooser(share, "Share CoinPay Link"))
+                                        context.startActivity(Intent.createChooser(share, "Share CoinPay"))
                                     },
                                     shape = RoundedCornerShape(14.dp),
                                     colors = ButtonDefaults.buttonColors(containerColor = NaviPurple),
@@ -504,9 +641,87 @@ fun PayScreen(
         }
     }
 
-    if (lastTransferSuccess != null) {
+    if (showScannerDialog) {
+        ShopQrScannerDialog(
+            onQrParsed = { parsed ->
+                shopUpiId = parsed.upiId
+                if (parsed.shopName.isNotBlank()) shopName = parsed.shopName
+                if (parsed.amountInr != null && parsed.amountInr > 0) {
+                    amountInput = parsed.amountInr.toString()
+                }
+                showScannerDialog = false
+                Toast.makeText(
+                    context,
+                    "Scanned: ${parsed.shopName.ifBlank { parsed.upiId }}",
+                    Toast.LENGTH_SHORT
+                ).show()
+            },
+            onDismiss = { showScannerDialog = false }
+        )
+    }
+
+    confirmManualPayment?.let { pending ->
+        var utrInput by remember(pending.txnRef) { mutableStateOf("") }
         AlertDialog(
-            onDismissRequest = onDismissSuccess,
+            onDismissRequest = { confirmManualPayment = null },
+            containerColor = SurfaceWhite,
+            title = {
+                Text(
+                    text = "Confirm Shop Payment",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = InkPrimary,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Your UPI app didn't send an automatic status back.\n\nIf you completed paying ₹${pending.amountInr} to ${pending.shopName}, enter the 12-digit UTR/Ref # (optional) and submit. Admin will verify & credit +${CoinPayRepository.calculateShopRewardCoins(pending.amountInr)} Coins!",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = InkSecondary
+                    )
+                    OutlinedTextField(
+                        value = utrInput,
+                        onValueChange = { if (it.length <= 64) utrInput = it },
+                        label = { Text("UTR / UPI Ref No. (optional)") },
+                        placeholder = { Text("e.g. 435612349876") },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("shop_utr_input")
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        confirmManualPayment = null
+                        onRecordShopPayment(
+                            pending.shopName,
+                            pending.shopUpiId,
+                            pending.amountInr,
+                            pending.txnRef,
+                            false,
+                            utrInput
+                        )
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = NaviEmerald),
+                    modifier = Modifier.testTag("shop_confirm_paid_btn")
+                ) {
+                    Text("Yes, I Paid")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmManualPayment = null }) {
+                    Text("Cancelled", color = DangerRed)
+                }
+            }
+        )
+    }
+
+    lastShopPaymentResult?.let { res ->
+        AlertDialog(
+            onDismissRequest = onDismissShopPaymentResult,
             containerColor = SurfaceWhite,
             title = {
                 Column(
@@ -516,19 +731,19 @@ fun PayScreen(
                     Box(
                         modifier = Modifier
                             .size(56.dp)
-                            .background(NaviEmeraldSoft, CircleShape),
+                            .background(if (res.creditedInstantly) NaviEmeraldSoft else CoinGoldSoft, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Default.CheckCircle,
-                            contentDescription = "Transfer successful",
-                            tint = NaviEmeraldDark,
+                            imageVector = if (res.creditedInstantly) Icons.Default.CheckCircle else Icons.Default.CardGiftcard,
+                            contentDescription = null,
+                            tint = if (res.creditedInstantly) NaviEmeraldDark else CoinGoldDeep,
                             modifier = Modifier.size(34.dp)
                         )
                     }
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = "${lastTransferSuccess.amountSent} Coins Sent!",
+                        text = if (res.creditedInstantly) "₹${res.amountInr} Paid!" else "Submitted!",
                         style = MaterialTheme.typography.headlineMedium,
                         color = InkPrimary,
                         fontWeight = FontWeight.Bold
@@ -542,38 +757,37 @@ fun PayScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "Paid to ${lastTransferSuccess.receiverName}",
+                        text = "Shop: ${res.shopName}",
                         style = MaterialTheme.typography.titleSmall,
                         color = InkPrimary
                     )
-                    Text(
-                        text = lastTransferSuccess.receiverHandle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = InkSecondary
-                    )
-                    if (lastTransferSuccess.cashbackEarned > 0) {
-                        Surface(
-                            color = CoinGoldSoft,
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Text(
-                                text = "Instant Cashback Earned: +${lastTransferSuccess.cashbackEarned} Coins!",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = CoinGoldDeep,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                            )
-                        }
+                    Surface(
+                        color = if (res.creditedInstantly) NaviEmeraldSoft else CoinGoldSoft,
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text(
+                            text = if (res.creditedInstantly) {
+                                "+${res.rewardCoins} Coins Credited Instantly!"
+                            } else {
+                                "Pending Verification • +${res.rewardCoins} Coins on approval"
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (res.creditedInstantly) NaviEmeraldDark else CoinGoldDeep,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            textAlign = TextAlign.Center
+                        )
                     }
                 }
             },
             confirmButton = {
                 Button(
                     onClick = {
-                        amountInput = "50"
-                        noteInput = ""
-                        onDismissSuccess()
+                        shopUpiId = ""
+                        shopName = ""
+                        amountInput = "100"
+                        onDismissShopPaymentResult()
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = NaviEmerald),
+                    colors = ButtonDefaults.buttonColors(containerColor = NaviPlum),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp)
@@ -586,14 +800,74 @@ fun PayScreen(
 }
 
 @Composable
-private fun SegmentTab(
+private fun ShopPaymentStatusRow(pay: ShopPaymentEntity) {
+    val (bg, fg) = when (pay.status) {
+        "CREDITED" -> NaviEmeraldSoft to NaviEmeraldDark
+        "REJECTED" -> DangerRedSoft to DangerRed
+        else -> CoinGoldSoft to CoinGoldDeep
+    }
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "${pay.shopName} • ₹${pay.amountInr}",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = InkPrimary,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "${pay.shopUpiId} • ${formatShortTime(pay.createdAtMillis())}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = InkSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Column(horizontalAlignment = Alignment.End) {
+                Surface(color = bg, shape = RoundedCornerShape(8.dp)) {
+                    Text(
+                        text = pay.status,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = fg,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "+${pay.rewardCoins} C",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = fg,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PaySegmentTab(
     title: String,
     selected: Boolean,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     Surface(
-        color = if (selected) NaviPurple else Color.Transparent,
+        color = if (selected) NaviPlum else Color.Transparent,
         shape = RoundedCornerShape(11.dp),
         modifier = modifier
             .height(48.dp)
@@ -604,7 +878,7 @@ private fun SegmentTab(
             Text(
                 text = title,
                 style = MaterialTheme.typography.labelLarge,
-                color = if (selected) Color.White else NaviPurple,
+                color = if (selected) Color.White else NaviPlum,
                 fontWeight = FontWeight.Bold
             )
         }
@@ -668,4 +942,14 @@ private fun buildQrVisualMatrix(payload: String, size: Int): Array<BooleanArray>
         }
     }
     return grid
+}
+
+private fun parseUpiResponseString(response: String): Map<String, String> {
+    if (response.isBlank()) return emptyMap()
+    return response.split("&")
+        .mapNotNull { pair ->
+            val parts = pair.split("=", limit = 2)
+            if (parts.size == 2) parts[0].trim().lowercase() to parts[1].trim() else null
+        }
+        .toMap()
 }

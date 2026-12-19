@@ -170,6 +170,32 @@ class CoinPayRepository(
             .catch { error -> unwrapAndLogError(error, OperationType.LIST, "upi_redeems", userId) }
     }
 
+    fun observeMyShopPayments(userId: String): Flow<List<ShopPaymentEntity>> {
+        if (userId.isBlank()) return flowOf(emptyList())
+        return db.collection("shop_payments")
+            .whereEqualTo("userId", userId)
+            .snapshots()
+            .map { snap ->
+                snap.toObjects(ShopPaymentEntity::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                    .sortedByDescending { it.createdAt ?: Timestamp(0, 0) }
+            }
+            .catch { error -> unwrapAndLogError(error, OperationType.LIST, "shop_payments", userId) }
+    }
+
+    fun observeAllShopPaymentsForAdmin(userId: String): Flow<List<ShopPaymentEntity>> {
+        if (userId.isBlank()) return flowOf(emptyList())
+        return db.collection("shop_payments")
+            .snapshots()
+            .map { snap ->
+                snap.toObjects(ShopPaymentEntity::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                    .sortedWith(
+                        compareBy<ShopPaymentEntity> { if (it.status == "PENDING") 0 else 1 }
+                            .thenByDescending { it.createdAt ?: Timestamp(0, 0) }
+                    )
+            }
+            .catch { error -> unwrapAndLogError(error, OperationType.LIST, "shop_payments", userId) }
+    }
+
     fun observeNotifications(userId: String): Flow<List<AppNotificationEntity>> {
         if (userId.isBlank()) return flowOf(emptyList())
         return db.collection("notifications")
@@ -773,6 +799,220 @@ class CoinPayRepository(
         }
     }
 
+    // --- REAL SHOP UPI PAYMENTS (Earn Reward Coins on Real Shop Purchases) ---
+
+    suspend fun recordShopPayment(
+        shopName: String,
+        shopUpiId: String,
+        amountInr: Int,
+        txnRef: String,
+        upiVerifiedSuccess: Boolean,
+        utrRef: String
+    ): Result<ShopPaymentRecordResult> {
+        val cleanUpi = shopUpiId.trim().lowercase()
+        if (!isValidUpiId(cleanUpi)) {
+            return Result.failure(IllegalArgumentException("Enter a valid shop UPI ID (e.g. shop@okicici)"))
+        }
+        if (amountInr !in 1..MAX_SHOP_PAYMENT_INR) {
+            return Result.failure(IllegalArgumentException("Enter ₹1 to ₹$MAX_SHOP_PAYMENT_INR"))
+        }
+        val cleanShop = shopName.trim().ifBlank { cleanUpi.substringBefore('@').replaceFirstChar { it.uppercase() } }.take(60)
+        val cleanTxnRef = txnRef.trim().replace(Regex("[^a-zA-Z0-9_\\-]"), "").take(48)
+            .ifBlank { "CP_${System.currentTimeMillis()}" }
+        val cleanUtr = utrRef.trim().take(64)
+        val rewardCoins = calculateShopRewardCoins(amountInr)
+
+        return try {
+            val uid = requireUserId()
+            val userRef = db.collection("users").document(uid)
+            val profile = userRef.get().await().toObject(UserProfile::class.java)
+                ?: return Result.failure(IllegalStateException("Profile missing"))
+
+            val paymentRef = db.collection("shop_payments").document(cleanTxnRef)
+            val existingPayment = paymentRef.get().await()
+            if (existingPayment.exists()) {
+                return Result.failure(IllegalStateException("This payment was already recorded"))
+            }
+
+            val safeCallsign = profile.callsign.trim().take(24).let { if (it.length >= 2) it else "CoinUser" }
+            val safeGmail = profile.gmail.trim().lowercase().take(120)
+            val batch = db.batch()
+
+            if (upiVerifiedSuccess) {
+                batch.set(
+                    paymentRef,
+                    mapOf(
+                        "userId" to uid,
+                        "callsign" to safeCallsign,
+                        "gmail" to safeGmail,
+                        "shopName" to cleanShop,
+                        "shopUpiId" to cleanUpi,
+                        "amountInr" to amountInr,
+                        "rewardCoins" to rewardCoins,
+                        "txnRef" to cleanTxnRef,
+                        "upiResponseStatus" to "SUCCESS",
+                        "utrRef" to cleanUtr,
+                        "status" to "CREDITED",
+                        "adminNote" to "",
+                        "createdAt" to FieldValue.serverTimestamp(),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                )
+                batch.update(
+                    userRef,
+                    mapOf(
+                        "coins" to (profile.coins + rewardCoins).coerceAtMost(10_000_000),
+                        "totalCoinsEarned" to (profile.totalCoinsEarned + rewardCoins).coerceAtMost(10_000_000),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                )
+                if (rewardCoins > 0) {
+                    batch.set(
+                        userRef.collection("transactions").document(),
+                        mapOf(
+                            "userId" to uid,
+                            "title" to "Shop Cashback: $cleanShop (₹$amountInr)",
+                            "amount" to rewardCoins,
+                            "earn" to true,
+                            "createdAt" to FieldValue.serverTimestamp()
+                        )
+                    )
+                }
+            } else {
+                batch.set(
+                    paymentRef,
+                    mapOf(
+                        "userId" to uid,
+                        "callsign" to safeCallsign,
+                        "gmail" to safeGmail,
+                        "shopName" to cleanShop,
+                        "shopUpiId" to cleanUpi,
+                        "amountInr" to amountInr,
+                        "rewardCoins" to rewardCoins,
+                        "txnRef" to cleanTxnRef,
+                        "upiResponseStatus" to "SUBMITTED",
+                        "utrRef" to cleanUtr,
+                        "status" to "PENDING",
+                        "adminNote" to "",
+                        "createdAt" to FieldValue.serverTimestamp(),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                )
+            }
+            batch.commit().await()
+            Result.success(
+                ShopPaymentRecordResult(
+                    shopName = cleanShop,
+                    amountInr = amountInr,
+                    rewardCoins = rewardCoins,
+                    creditedInstantly = upiVerifiedSuccess
+                )
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, "shop_payments/$cleanTxnRef")
+            Result.failure(e)
+        }
+    }
+
+    suspend fun adminProcessShopPayment(
+        paymentId: String,
+        approveCredit: Boolean,
+        note: String = ""
+    ): Result<Unit> = try {
+        requireUserId()
+        val payRef = db.collection("shop_payments").document(paymentId)
+        val req = payRef.get().await().toObject(ShopPaymentEntity::class.java)
+            ?: return Result.failure(IllegalArgumentException("Payment record not found"))
+
+        val targetRef = db.collection("users").document(req.userId)
+        val target = targetRef.get().await().toObject(UserProfile::class.java)
+            ?: return Result.failure(IllegalStateException("User profile missing"))
+
+        val batch = db.batch()
+        if (approveCredit && req.status == "PENDING") {
+            val cleanNote = note.trim().take(120).ifEmpty { "Verified • +${req.rewardCoins} Coins" }
+            batch.update(
+                payRef,
+                mapOf(
+                    "status" to "CREDITED",
+                    "adminNote" to cleanNote,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            )
+            if (req.rewardCoins > 0) {
+                batch.update(
+                    targetRef,
+                    mapOf(
+                        "coins" to (target.coins + req.rewardCoins).coerceAtMost(10_000_000),
+                        "totalCoinsEarned" to (target.totalCoinsEarned + req.rewardCoins).coerceAtMost(10_000_000),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                )
+                batch.set(
+                    targetRef.collection("transactions").document(),
+                    mapOf(
+                        "userId" to req.userId,
+                        "title" to "Shop Cashback Approved: ${req.shopName} (₹${req.amountInr})",
+                        "amount" to req.rewardCoins,
+                        "earn" to true,
+                        "createdAt" to FieldValue.serverTimestamp()
+                    )
+                )
+            }
+        } else if (!approveCredit && req.status == "PENDING") {
+            val cleanNote = note.trim().take(120).ifEmpty { "Rejected • Payment not verified" }
+            batch.update(
+                payRef,
+                mapOf(
+                    "status" to "REJECTED",
+                    "adminNote" to cleanNote,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            )
+        } else if (!approveCredit && req.status == "CREDITED") {
+            val cleanNote = note.trim().take(120).ifEmpty { "Revoked • Coins deducted" }
+            batch.update(
+                payRef,
+                mapOf(
+                    "status" to "REJECTED",
+                    "adminNote" to cleanNote,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            )
+            if (req.rewardCoins > 0) {
+                val deducted = req.rewardCoins.coerceAtMost(target.coins)
+                batch.update(
+                    targetRef,
+                    mapOf(
+                        "coins" to (target.coins - deducted).coerceAtLeast(0),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                )
+                batch.set(
+                    targetRef.collection("transactions").document(),
+                    mapOf(
+                        "userId" to req.userId,
+                        "title" to "Shop Reward Revoked: ${req.shopName}",
+                        "amount" to deducted,
+                        "earn" to false,
+                        "createdAt" to FieldValue.serverTimestamp()
+                    )
+                )
+            }
+        } else {
+            return Result.failure(IllegalStateException("Already marked ${req.status}"))
+        }
+        batch.commit().await()
+        Result.success(Unit)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        handleFirestoreError(e, OperationType.WRITE, "shop_payments/$paymentId")
+        Result.failure(e)
+    }
+
     // --- ADMIN OPERATIONS ---
 
     suspend fun adminAdjustUserCoins(
@@ -912,14 +1152,46 @@ class CoinPayRepository(
         const val REFERRAL_REWARD_COINS = 50
         const val COINS_PER_RUPEE = 10
         const val MAX_TRANSFER_COINS = 5000
+        const val MAX_SHOP_PAYMENT_INR = 100000
+        const val MAX_SHOP_REWARD_COINS = 500
         val UPI_REDEEM_AMOUNTS_INR = listOf(10, 50, 100, 200, 300, 500, 1000)
 
         private val HANDLE_REGEX = Regex("^[a-z0-9_\\-]{3,32}$")
         private val UPI_ID_REGEX = Regex("^[a-zA-Z0-9._\\-]{2,48}@[a-zA-Z0-9.\\-]{2,20}$")
 
+        // Real Shop UPI payment reward: 1 Coin per ₹10 (₹100 = +10 Coins = ₹1 cashback, max 500 Coins)
+        fun calculateShopRewardCoins(amountInr: Int): Int {
+            if (amountInr < 10) return 0
+            return (amountInr / 10).coerceIn(0, MAX_SHOP_REWARD_COINS)
+        }
+
         fun calculateCashbackCoins(amount: Int): Int {
             if (amount < 10) return 0
             return (amount / 20).coerceIn(1, 25)
+        }
+
+        fun parseUpiQrPayload(rawText: String): ParsedShopQr? {
+            val trimmed = rawText.trim()
+            if (trimmed.isEmpty()) return null
+            if (trimmed.lowercase().startsWith("upi://")) {
+                return try {
+                    val uri = android.net.Uri.parse(trimmed)
+                    val pa = uri.getQueryParameter("pa")?.trim()?.lowercase() ?: return null
+                    if (!isValidUpiId(pa)) return null
+                    val pn = uri.getQueryParameter("pn")?.trim().orEmpty()
+                        .replace("%20", " ")
+                        .take(60)
+                    val amRaw = uri.getQueryParameter("am")?.trim()
+                    val am = amRaw?.toDoubleOrNull()?.toInt()?.takeIf { it in 1..MAX_SHOP_PAYMENT_INR }
+                    ParsedShopQr(upiId = pa, shopName = pn, amountInr = am)
+                } catch (_: Exception) {
+                    null
+                }
+            }
+            if (isValidUpiId(trimmed.lowercase())) {
+                return ParsedShopQr(upiId = trimmed.lowercase())
+            }
+            return null
         }
 
         fun coinsForRupees(amountInr: Int): Int = amountInr * COINS_PER_RUPEE
@@ -975,4 +1247,11 @@ data class CoinTransferResult(
     val receiverHandle: String,
     val amountSent: Int,
     val cashbackEarned: Int
+)
+
+data class ShopPaymentRecordResult(
+    val shopName: String,
+    val amountInr: Int,
+    val rewardCoins: Int,
+    val creditedInstantly: Boolean
 )

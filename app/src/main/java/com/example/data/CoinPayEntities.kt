@@ -121,3 +121,32 @@ data class AppNotificationEntity(
 ) {
     fun createdAtMillis(): Long = createdAt?.toDate()?.time ?: 0L
 }
+
+@Keep
+@IgnoreExtraProperties
+data class ShopPaymentEntity(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val callsign: String = "",
+    val gmail: String = "",
+    val shopName: String = "",
+    val shopUpiId: String = "",
+    val amountInr: Int = 0,
+    val rewardCoins: Int = 0,
+    val txnRef: String = "",
+    val upiResponseStatus: String = "SUBMITTED", // SUCCESS, SUBMITTED
+    val utrRef: String = "",
+    val status: String = "PENDING", // CREDITED, PENDING, REJECTED
+    val adminNote: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
+) {
+    fun createdAtMillis(): Long = createdAt?.toDate()?.time ?: System.currentTimeMillis()
+}
+
+data class ParsedShopQr(
+    val upiId: String,
+    val shopName: String = "",
+    val amountInr: Int? = null
+)
+

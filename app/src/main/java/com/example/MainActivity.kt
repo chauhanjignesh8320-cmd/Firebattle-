@@ -330,7 +330,7 @@ fun CoinPayAuthenticatedApp(
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val isSendingCoins by viewModel.isSendingCoins.collectAsStateWithLifecycle()
-    val lastTransferSuccess by viewModel.lastTransferSuccess.collectAsStateWithLifecycle()
+    val lastShopPaymentResult by viewModel.lastShopPaymentResult.collectAsStateWithLifecycle()
 
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -340,8 +340,8 @@ fun CoinPayAuthenticatedApp(
 
     var showAdminRestrictedDialog by remember { mutableStateOf(false) }
     var prefillInviteCode by remember(currentUserId) { mutableStateOf<String?>(null) }
-    var prefillRecipientHandle by remember(currentUserId) { mutableStateOf<String?>(null) }
     var openQrTab by remember(currentUserId) { mutableStateOf(false) }
+    var autoLaunchScanner by remember(currentUserId) { mutableStateOf(false) }
 
     val navigateTopLevel: (String) -> Unit = { route ->
         navController.navigate(route) {
@@ -361,7 +361,6 @@ fun CoinPayAuthenticatedApp(
 
     LaunchedEffect(pendingPayHandle, uiState.isLoading) {
         if (!uiState.isLoading && !pendingPayHandle.isNullOrBlank()) {
-            prefillRecipientHandle = pendingPayHandle
             openQrTab = false
             onConsumePayHandle()
             navigateTopLevel(ROUTE_PAY)
@@ -491,13 +490,19 @@ fun CoinPayAuthenticatedApp(
                     composable(ROUTE_HOME) {
                         HomeScreen(
                             uiState = uiState,
-                            onPayFriend = { handleSlug ->
-                                prefillRecipientHandle = handleSlug
+                            onPayFriend = {
                                 openQrTab = false
+                                autoLaunchScanner = false
+                                navigateTopLevel(ROUTE_PAY)
+                            },
+                            onScanShopQr = {
+                                openQrTab = false
+                                autoLaunchScanner = true
                                 navigateTopLevel(ROUTE_PAY)
                             },
                             onOpenMyQr = {
                                 openQrTab = true
+                                autoLaunchScanner = false
                                 navigateTopLevel(ROUTE_PAY)
                             },
                             onOpenWallet = { navController.navigate(ROUTE_WALLET) },
@@ -522,13 +527,13 @@ fun CoinPayAuthenticatedApp(
                     composable(ROUTE_PAY) {
                         PayScreen(
                             uiState = uiState,
-                            initialRecipient = prefillRecipientHandle,
                             initialShowQr = openQrTab,
-                            isSending = isSendingCoins,
-                            lastTransferSuccess = lastTransferSuccess,
-                            onClearRecipientPrefill = { prefillRecipientHandle = null },
-                            onSendCoins = viewModel::sendCoins,
-                            onDismissSuccess = viewModel::clearLastTransferSuccess
+                            autoLaunchScanner = autoLaunchScanner,
+                            isProcessing = isSendingCoins,
+                            lastShopPaymentResult = lastShopPaymentResult,
+                            onClearAutoLaunchScanner = { autoLaunchScanner = false },
+                            onRecordShopPayment = viewModel::recordShopPayment,
+                            onDismissShopPaymentResult = viewModel::clearLastShopPaymentResult
                         )
                     }
                     composable(ROUTE_HISTORY) {
@@ -563,6 +568,7 @@ fun CoinPayAuthenticatedApp(
                             uiState = uiState,
                             onBackToPlayer = { navController.popBackStack() },
                             onAdjustUserCoins = viewModel::adminAdjustUserCoins,
+                            onProcessShopPayment = viewModel::adminProcessShopPayment,
                             onProcessUpiRedeem = viewModel::adminProcessUpiRedeem,
                             onPublishAnnouncement = viewModel::adminPublishAnnouncement,
                             onLogout = {

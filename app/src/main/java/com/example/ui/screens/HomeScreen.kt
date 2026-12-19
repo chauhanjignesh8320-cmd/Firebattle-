@@ -114,6 +114,7 @@ private val SuggestedAvatarColors = listOf(AvatarOrange, AvatarIndigo, AvatarBlu
 fun HomeScreen(
     uiState: CoinPayUiState,
     onPayFriend: (handleSlug: String?) -> Unit,
+    onScanShopQr: () -> Unit,
     onOpenMyQr: () -> Unit,
     onOpenWallet: () -> Unit,
     onOpenRewards: () -> Unit,
@@ -155,7 +156,7 @@ fun HomeScreen(
                         showNotifications = true
                         onMarkNotificationsRead()
                     },
-                    onPayNowClick = { onPayFriend(null) }
+                    onPayNowClick = onScanShopQr
                 )
             }
 
@@ -167,7 +168,7 @@ fun HomeScreen(
                         .padding(horizontal = 16.dp)
                 ) {
                     Button(
-                        onClick = { onPayFriend(null) },
+                        onClick = onScanShopQr,
                         shape = RoundedCornerShape(32.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = NaviPlum,
@@ -186,7 +187,7 @@ fun HomeScreen(
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
-                            text = "Scan & pay",
+                            text = "Scan shop QR & pay",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
@@ -204,24 +205,24 @@ fun HomeScreen(
                     verticalAlignment = Alignment.Top
                 ) {
                     MintQuickAction(
-                        icon = Icons.Outlined.Contacts,
-                        label = "Pay CoinPay\nfriend",
+                        icon = Icons.Default.QrCodeScanner,
+                        label = "Scan shop\nQR code",
                         testTag = "quick_action_pay",
-                        onClick = { onPayFriend(null) },
+                        onClick = onScanShopQr,
                         modifier = Modifier.weight(1f)
                     )
                     MintQuickAction(
                         icon = Icons.Default.AccountBalance,
-                        label = "Redeem to\nUPI ID",
-                        testTag = "quick_action_upi",
-                        onClick = onOpenWallet,
+                        label = "Pay shop\nUPI ID",
+                        testTag = "quick_action_shop_upi",
+                        onClick = { onPayFriend(null) },
                         modifier = Modifier.weight(1f)
                     )
                     MintQuickAction(
-                        icon = Icons.Default.QrCode2,
-                        label = "My QR &\nlink",
-                        testTag = "quick_action_qr",
-                        onClick = onOpenMyQr,
+                        icon = Icons.Default.AccountBalanceWallet,
+                        label = "Redeem to\nUPI ID",
+                        testTag = "quick_action_upi",
+                        onClick = onOpenWallet,
                         modifier = Modifier.weight(1f)
                     )
                     MintQuickAction(
@@ -323,7 +324,7 @@ fun HomeScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Recent activity (${uiState.transfers.size} transfers)",
+                                text = "Recent shop payments (${uiState.shopPayments.size})",
                                 style = MaterialTheme.typography.titleSmall,
                                 color = InkPrimary,
                                 fontWeight = FontWeight.Bold
@@ -680,7 +681,7 @@ private fun NaviHeroBanner(
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = "CASHBACK FESTIVAL",
+                        text = "SHOP & PAY REWARDS",
                         style = MaterialTheme.typography.labelSmall,
                         color = NaviForestIcon,
                         fontWeight = FontWeight.Bold,
@@ -692,7 +693,7 @@ private fun NaviHeroBanner(
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = "Get 5% cashback",
+                text = "Earn Coins at shops",
                 style = MaterialTheme.typography.headlineLarge,
                 color = InkPrimary,
                 fontWeight = FontWeight.Bold,
@@ -700,10 +701,10 @@ private fun NaviHeroBanner(
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = "ON ALL COIN TRANSFERS & OFFERS",
+                text = "PAY VIA UPI QR • ₹10 = 1 REWARD COIN",
                 style = MaterialTheme.typography.labelSmall,
                 color = InkSecondary,
-                letterSpacing = 1.2.sp,
+                letterSpacing = 1.1.sp,
                 textAlign = TextAlign.Center
             )
 
@@ -892,8 +893,8 @@ private fun NextForYouSection(
                     icon = Icons.Default.Star,
                     iconBg = NaviEmeraldSoft,
                     iconTint = NaviForestIcon,
-                    title = "Win 5% instant cashback",
-                    subtitle = "on all transfers of 10+ Coins!",
+                    title = "Pay at any shop & earn",
+                    subtitle = "₹100 UPI payment = +10 Reward Coins!",
                     testTag = "next_card_cashback",
                     onClick = onPayClick
                 )

@@ -72,7 +72,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.CoinPayRepository
-import com.example.data.CoinTransferEntity
+import com.example.data.ShopPaymentEntity
 import com.example.data.UpiRedeemRequestEntity
 import com.example.data.UserProfile
 import com.example.ui.CoinPayUiState
@@ -88,7 +88,7 @@ private val ConsoleTextPrimary = Color(0xFFF3F4F6)
 private val ConsoleTextSecondary = Color(0xFF9CA3AF)
 
 private enum class AdminTab(val label: String, val icon: ImageVector) {
-    TRANSFERS("Transfers", Icons.Default.SwapHoriz),
+    SHOP_PAYS("Shop Pays", Icons.Default.SwapHoriz),
     DEPOSITS("Deposits", Icons.Default.AddCircle),
     WITHDRAW("Withdraw", Icons.Default.AccountBalanceWallet),
     USERS("Users", Icons.Default.People),
@@ -100,6 +100,7 @@ fun AdminPanelScreen(
     uiState: CoinPayUiState,
     onBackToPlayer: () -> Unit,
     onAdjustUserCoins: (targetUserId: String, amount: Int, isGrant: Boolean, reason: String) -> Unit,
+    onProcessShopPayment: (paymentId: String, approveCredit: Boolean, note: String) -> Unit,
     onProcessUpiRedeem: (redeemId: String, approvePaid: Boolean, note: String) -> Unit,
     onPublishAnnouncement: (title: String, message: String) -> Unit,
     onLogout: () -> Unit
@@ -111,6 +112,7 @@ fun AdminPanelScreen(
     var adjustDefaultGrant by remember { mutableStateOf(true) }
 
     val pendingWithdrawCount = uiState.adminUpiRedeems.count { it.status == "PENDING" }
+    val pendingShopCount = uiState.adminShopPayments.count { it.status == "PENDING" }
 
     Scaffold(
         containerColor = ConsoleBg,
@@ -208,10 +210,10 @@ fun AdminPanelScreen(
                         },
                         label = {
                             Text(
-                                text = if (tab == AdminTab.WITHDRAW && pendingWithdrawCount > 0) {
-                                    "UPI ($pendingWithdrawCount)"
-                                } else {
-                                    tab.label
+                                text = when {
+                                    tab == AdminTab.WITHDRAW && pendingWithdrawCount > 0 -> "UPI ($pendingWithdrawCount)"
+                                    tab == AdminTab.SHOP_PAYS && pendingShopCount > 0 -> "Shop ($pendingShopCount)"
+                                    else -> tab.label
                                 },
                                 style = MaterialTheme.typography.labelSmall,
                                 maxLines = 1
@@ -237,7 +239,10 @@ fun AdminPanelScreen(
                 .background(ConsoleBg)
         ) {
             when (AdminTab.entries[selectedTab]) {
-                AdminTab.TRANSFERS -> AdminTransfersTab(uiState.adminTransfers)
+                AdminTab.SHOP_PAYS -> AdminShopPaymentsTab(
+                    payments = uiState.adminShopPayments,
+                    onProcess = onProcessShopPayment
+                )
                 AdminTab.DEPOSITS -> AdminUsersTab(
                     users = uiState.allUsersForAdmin,
                     title = "Credit Coins (Deposits)",
@@ -281,9 +286,12 @@ fun AdminPanelScreen(
 }
 
 @Composable
-private fun AdminTransfersTab(transfers: List<CoinTransferEntity>) {
-    val totalVolume = transfers.sumOf { it.amount }
-    val totalCashback = transfers.sumOf { it.cashbackCoins }
+private fun AdminShopPaymentsTab(
+    payments: List<ShopPaymentEntity>,
+    onProcess: (paymentId: String, approveCredit: Boolean, note: String) -> Unit
+) {
+    val totalInr = payments.filter { it.status != "REJECTED" }.sumOf { it.amountInr }
+    val totalCoins = payments.filter { it.status == "CREDITED" }.sumOf { it.rewardCoins }
 
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
@@ -295,17 +303,17 @@ private fun AdminTransfersTab(transfers: List<CoinTransferEntity>) {
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                ConsoleStatCard("Transfers", "${transfers.size}", NaviPurple, Modifier.weight(1f))
-                ConsoleStatCard("Volume", "$totalVolume C", NaviEmerald, Modifier.weight(1f))
-                ConsoleStatCard("Cashback", "$totalCashback C", CoinGold, Modifier.weight(1f))
+                ConsoleStatCard("Shop Pays", "${payments.size}", NaviPurple, Modifier.weight(1f))
+                ConsoleStatCard("Total ₹", "₹$totalInr", NaviEmerald, Modifier.weight(1f))
+                ConsoleStatCard("Coins", "$totalCoins C", CoinGold, Modifier.weight(1f))
             }
         }
-        if (transfers.isEmpty()) {
+        if (payments.isEmpty()) {
             item {
-                ConsoleEmptyCard("No P2P transfers recorded yet.")
+                ConsoleEmptyCard("No shop UPI payments recorded yet.")
             }
         } else {
-            items(transfers, key = { it.id }) { tr ->
+            items(payments, key = { it.id }) { pay ->
                 Card(
                     colors = CardDefaults.cardColors(containerColor = ConsoleCard),
                     shape = RoundedCornerShape(16.dp),
@@ -313,48 +321,88 @@ private fun AdminTransfersTab(transfers: List<CoinTransferEntity>) {
                 ) {
                     Column(
                         modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "${pay.callsign} → ${pay.shopName}",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = ConsoleTextPrimary,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "${pay.shopUpiId} • ₹${pay.amountInr} (+${pay.rewardCoins} C)",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = ConsoleTextSecondary
+                                )
+                            }
+                            Surface(
+                                color = when (pay.status) {
+                                    "CREDITED" -> NaviEmerald.copy(alpha = 0.2f)
+                                    "REJECTED" -> DangerRed.copy(alpha = 0.2f)
+                                    else -> CoinGold.copy(alpha = 0.2f)
+                                },
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Text(
+                                    text = pay.status,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = when (pay.status) {
+                                        "CREDITED" -> NaviEmerald
+                                        "REJECTED" -> DangerRed
+                                        else -> CoinGold
+                                    },
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                        if (pay.utrRef.isNotBlank()) {
                             Text(
-                                text = "${tr.senderName} → ${tr.receiverName}",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = ConsoleTextPrimary,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Text(
-                                text = "${tr.amount} Coins",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = NaviEmerald,
-                                fontWeight = FontWeight.Bold
+                                text = "UTR: ${pay.utrRef}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = CoinGold
                             )
                         }
-                        Text(
-                            text = "${tr.senderHandle}@coinpay → ${tr.receiverHandle}@coinpay",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = ConsoleTextSecondary
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = if (tr.claimedByReceiver) "Claimed" else "Pending auto-claim",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (tr.claimedByReceiver) NaviEmerald else CoinGold
-                            )
-                            if (tr.cashbackCoins > 0) {
-                                Text(
-                                    text = "Cashback: +${tr.cashbackCoins} C",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = CoinGold
-                                )
+                        if (pay.status == "PENDING") {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Button(
+                                    onClick = { onProcess(pay.id, true, "Verified • +${pay.rewardCoins} Coins") },
+                                    colors = ButtonDefaults.buttonColors(containerColor = NaviEmerald),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                ) {
+                                    Text("Approve +${pay.rewardCoins}C", maxLines = 1)
+                                }
+                                Button(
+                                    onClick = { onProcess(pay.id, false, "Rejected • Payment not verified") },
+                                    colors = ButtonDefaults.buttonColors(containerColor = DangerRed),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                ) {
+                                    Text("Reject", maxLines = 1)
+                                }
+                            }
+                        } else if (pay.status == "CREDITED") {
+                            OutlinedButton(
+                                onClick = { onProcess(pay.id, false, "Revoked by Admin") },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                            ) {
+                                Text("Revoke & Cut ${pay.rewardCoins} Coins", color = DangerRed)
                             }
                         }
                     }

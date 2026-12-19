@@ -297,3 +297,105 @@ test("50-Coin Referral System & 10 Coins = 1 INR UPI Redeem System", async () =>
     updatedAt: now,
   }));
 });
+
+test("Shop UPI Payment reward coins, anti-inflation cap, privacy & admin review", async () => {
+  const adminDb = testEnv.authenticatedContext(ADMIN_UID, { email: ADMIN_EMAIL, email_verified: true }).firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, { email: "alice@gmail.com", email_verified: true }).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID, { email: "bob@gmail.com", email_verified: true }).firestore();
+  const now = new Date(Date.now() - 1000);
+
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).set(validUserPayload(ALICE_UID, "Alice", "alice@gmail.com", "alice_123", "PAY-1111"))
+  );
+  await assertSucceeds(
+    bobDb.collection("users").doc(BOB_UID).set(validUserPayload(BOB_UID, "Bob", "bob@gmail.com", "bob_456", "PAY-2222"))
+  );
+
+  // Reject inflated rewardCoins (> amountInr / 10)
+  const inflatedBatch = aliceDb.batch();
+  inflatedBatch.update(aliceDb.collection("users").doc(ALICE_UID), { coins: 50, totalCoinsEarned: 50, updatedAt: now });
+  inflatedBatch.set(aliceDb.collection("shop_payments").doc("CP_BAD1"), {
+    userId: ALICE_UID,
+    callsign: "Alice",
+    gmail: "alice@gmail.com",
+    shopName: "Kirana Store",
+    shopUpiId: "kirana@okaxis",
+    amountInr: 100,
+    rewardCoins: 50,
+    txnRef: "CP_BAD1",
+    upiResponseStatus: "SUCCESS",
+    utrRef: "UTR123",
+    status: "CREDITED",
+    adminNote: "",
+    createdAt: now,
+    updatedAt: now,
+  });
+  await assertFails(inflatedBatch.commit());
+
+  // Valid verified UPI payment: ₹250 -> +25 Coins instant reward
+  const validBatch = aliceDb.batch();
+  validBatch.update(aliceDb.collection("users").doc(ALICE_UID), { coins: 25, totalCoinsEarned: 25, updatedAt: now });
+  validBatch.set(aliceDb.collection("shop_payments").doc("CP_OK1"), {
+    userId: ALICE_UID,
+    callsign: "Alice",
+    gmail: "alice@gmail.com",
+    shopName: "Shree Kirana",
+    shopUpiId: "shreekirana@okicici",
+    amountInr: 250,
+    rewardCoins: 25,
+    txnRef: "CP_OK1",
+    upiResponseStatus: "SUCCESS",
+    utrRef: "4321987654",
+    status: "CREDITED",
+    adminNote: "",
+    createdAt: now,
+    updatedAt: now,
+  });
+  await assertSucceeds(validBatch.commit());
+
+  // Privacy: Bob cannot read Alice's shop payment; Alice can query her own
+  await assertFails(bobDb.collection("shop_payments").doc("CP_OK1").get());
+  await assertSucceeds(aliceDb.collection("shop_payments").where("userId", "==", ALICE_UID).get());
+
+  // Pending submission when UPI app didn't return status bundle
+  await assertSucceeds(
+    bobDb.collection("shop_payments").doc("CP_PEND1").set({
+      userId: BOB_UID,
+      callsign: "Bob",
+      gmail: "bob@gmail.com",
+      shopName: "Tea Stall",
+      shopUpiId: "teastall@ybl",
+      amountInr: 100,
+      rewardCoins: 10,
+      txnRef: "CP_PEND1",
+      upiResponseStatus: "SUBMITTED",
+      utrRef: "UTR9988",
+      status: "PENDING",
+      adminNote: "",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Admin approves Bob's pending payment & credits +10 Coins
+  const approveBatch = adminDb.batch();
+  approveBatch.update(adminDb.collection("shop_payments").doc("CP_PEND1"), {
+    status: "CREDITED",
+    adminNote: "Verified",
+    updatedAt: now,
+  });
+  approveBatch.update(adminDb.collection("users").doc(BOB_UID), {
+    coins: 10,
+    totalCoinsEarned: 10,
+    updatedAt: now,
+  });
+  await assertSucceeds(approveBatch.commit());
+
+  // Admin can revoke a fake CREDITED payment
+  await assertSucceeds(adminDb.collection("shop_payments").doc("CP_OK1").update({
+    status: "REJECTED",
+    adminNote: "Invalid UTR",
+    updatedAt: now,
+  }));
+});
+

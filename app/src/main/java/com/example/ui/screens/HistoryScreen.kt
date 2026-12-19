@@ -57,9 +57,9 @@ import com.example.ui.theme.SurfaceWhite
 
 private enum class HistoryFilter(val label: String) {
     ALL("All"),
-    SENT("Sent"),
-    RECEIVED("Received"),
-    REWARDS("Rewards")
+    SHOP_PAYS("Shop Pays"),
+    REWARDS("Rewards"),
+    SPENT("Redeems")
 }
 
 @Composable
@@ -71,15 +71,13 @@ fun HistoryScreen(
     val filteredTransactions = remember(uiState.transactions, filter) {
         when (filter) {
             HistoryFilter.ALL -> uiState.transactions
-            HistoryFilter.SENT -> uiState.transactions.filter { !it.earn }
-            HistoryFilter.RECEIVED -> uiState.transactions.filter {
-                it.earn && it.title.startsWith("Received", ignoreCase = true)
-            }
-            HistoryFilter.REWARDS -> uiState.transactions.filter {
-                it.earn && !it.title.startsWith("Received", ignoreCase = true)
-            }
+            HistoryFilter.SHOP_PAYS -> emptyList()
+            HistoryFilter.SPENT -> uiState.transactions.filter { !it.earn }
+            HistoryFilter.REWARDS -> uiState.transactions.filter { it.earn }
         }
     }
+
+    val showShopPayments = filter == HistoryFilter.ALL || filter == HistoryFilter.SHOP_PAYS
 
     Box(
         modifier = Modifier
@@ -97,7 +95,7 @@ fun HistoryScreen(
             item {
                 Column {
                     Text(
-                        text = "Transaction History",
+                        text = "Payment & Coin History",
                         style = MaterialTheme.typography.headlineMedium,
                         color = InkPrimary,
                         fontWeight = FontWeight.Bold
@@ -120,7 +118,85 @@ fun HistoryScreen(
                 }
             }
 
-            if (filteredTransactions.isEmpty()) {
+            if (showShopPayments && uiState.shopPayments.isNotEmpty()) {
+                item {
+                    Text(
+                        text = "Shop UPI Payments",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = InkSecondary,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                items(uiState.shopPayments, key = { "shop_${it.id}" }) { pay ->
+                    val (bg, fg) = when (pay.status) {
+                        "CREDITED" -> NaviEmeraldSoft to NaviEmeraldDark
+                        "REJECTED" -> DangerRedSoft to DangerRed
+                        else -> CoinGoldSoft to CoinGoldDeep
+                    }
+                    Card(
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .background(bg, CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.ArrowUpward,
+                                    contentDescription = "Shop payment",
+                                    tint = fg,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "${pay.shopName} • ₹${pay.amountInr}",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = InkPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "${pay.status} • ${formatShortTime(pay.createdAtMillis())}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = fg
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "+${pay.rewardCoins} C",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = fg,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (filter != HistoryFilter.SHOP_PAYS && filteredTransactions.isNotEmpty()) {
+                item {
+                    Text(
+                        text = "Coin Ledger",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = InkSecondary,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            if (filteredTransactions.isEmpty() && !(showShopPayments && uiState.shopPayments.isNotEmpty())) {
                 item {
                     Card(
                         shape = RoundedCornerShape(18.dp),
@@ -134,14 +210,14 @@ fun HistoryScreen(
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
-                                text = "No transactions found",
+                                text = "No entries found",
                                 style = MaterialTheme.typography.titleSmall,
                                 color = InkPrimary,
                                 fontWeight = FontWeight.Bold
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "Transfers, cashback, referral rewards, and UPI redeems appear here.",
+                                text = "Shop UPI payments, rewards, referrals, and UPI redeems appear here.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = InkSecondary
                             )
