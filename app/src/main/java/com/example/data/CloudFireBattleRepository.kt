@@ -842,7 +842,9 @@ class CloudFireBattleRepository(
         mapName: String,
         entryFee: Int,
         prizePool: Int,
-        status: String
+        status: String,
+        perKillCoins: Int = 15,
+        maxPlayers: Int = 20
     ): Result<Unit> {
         val cleanTitle = title.trim().take(60)
         if (cleanTitle.length < 3) {
@@ -853,6 +855,8 @@ class CloudFireBattleRepository(
         val validStatus = if (status in listOf("UPCOMING", "ONGOING", "COMPLETED")) status else "UPCOMING"
         val cleanEntry = entryFee.coerceIn(0, 100_000)
         val cleanPrize = prizePool.coerceIn(0, 1_000_000)
+        val cleanPerKill = perKillCoins.coerceIn(0, 10_000)
+        val cleanMaxPlayers = maxPlayers.coerceIn(2, 200)
 
         return try {
             val adminUid = requireUserId()
@@ -868,10 +872,10 @@ class CloudFireBattleRepository(
                     "mapName" to cleanMap,
                     "entryFeeCoins" to cleanEntry,
                     "prizePoolCoins" to cleanPrize,
-                    "perKillCoins" to 15,
+                    "perKillCoins" to cleanPerKill,
                     "status" to validStatus,
                     "joinedPlayers" to 0,
-                    "maxPlayers" to 20,
+                    "maxPlayers" to cleanMaxPlayers,
                     "arenaModeId" to category.defaultModeId,
                     "visible" to true,
                     "createdBy" to adminUid,

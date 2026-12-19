@@ -563,7 +563,10 @@ fun FireBattleAuthenticatedApp(
                             onUpdateMatchStatus = viewModel::adminUpdateMatchStatus,
                             onDeleteMatch = viewModel::adminDeleteEsportMatch,
                             onPublishAnnouncement = viewModel::adminPublishAnnouncement,
-                            onProcessUpiRedeem = viewModel::adminProcessUpiRedeem
+                            onProcessUpiRedeem = viewModel::adminProcessUpiRedeem,
+                            onLogout = {
+                                signOutFromFirebase(credentialManager = credentialManager, scope = scope)
+                            }
                         )
                     }
                     composable(

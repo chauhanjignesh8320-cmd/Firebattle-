@@ -357,10 +357,21 @@ class FireBattleViewModel(
         mapName: String,
         entryFee: Int,
         prizePool: Int,
-        status: String
+        status: String,
+        perKillCoins: Int = 15,
+        maxPlayers: Int = 20
     ) {
         viewModelScope.launch {
-            repository.adminCreateEsportMatch(categoryId, title, mapName, entryFee, prizePool, status)
+            repository.adminCreateEsportMatch(
+                categoryId = categoryId,
+                title = title,
+                mapName = mapName,
+                entryFee = entryFee,
+                prizePool = prizePool,
+                status = status,
+                perKillCoins = perKillCoins,
+                maxPlayers = maxPlayers
+            )
                 .onSuccess { _snackbarEvents.emit("Match '$title' published to all players!") }
                 .onFailure { err -> _snackbarEvents.emit(err.message ?: "Could not create match") }
         }
