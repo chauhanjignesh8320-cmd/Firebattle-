@@ -119,6 +119,7 @@ fun PayScreen(
         accountNumber: String,
         ifscCode: String,
         upiId: String,
+        phoneNumber: String,
         onSaved: () -> Unit
     ) -> Unit,
     onRecordShopPayment: (

@@ -320,6 +320,7 @@ test("Bank Account PII isolation & Admin-only Coin Awarding on Shop Payment / Re
       accountNumber: "123456789012",
       ifscCode: "SBIN0001234",
       upiId: "alice@okaxis",
+      phoneNumber: "9876543210",
       createdAt: now,
       updatedAt: now,
     })

@@ -132,11 +132,24 @@ data class BankAccountEntity(
     val accountNumber: String = "",
     val ifscCode: String = "",
     val upiId: String = "",
+    val phoneNumber: String = "",
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
     val maskedAccount: String
         get() = if (accountNumber.length >= 4) "••••${accountNumber.takeLast(4)}" else accountNumber
+
+    val lastFour: String
+        get() = if (accountNumber.length >= 4) accountNumber.takeLast(4) else accountNumber
+
+    val displayBankTitle: String
+        get() = if (bankName.isNotBlank() && lastFour.isNotBlank()) "${bankName.trim()} - $lastFour" else bankName.trim()
+
+    val displayPhone: String
+        get() {
+            val digits = phoneNumber.filter { it.isDigit() }
+            return if (digits.length == 10) "+91 ${digits.take(5)} ${digits.takeLast(5)}" else digits
+        }
 
     val summary: String
         get() {

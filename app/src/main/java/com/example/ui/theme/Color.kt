@@ -44,3 +44,16 @@ val AvatarOrange = Color(0xFFC2410C)
 val AvatarIndigo = Color(0xFF0E49B5)
 val AvatarTeal = Color(0xFF0F766E)
 
+// Simple bright yellow & white tokens
+val BeeYellow = Color(0xFFFED525)
+val BeeYellowDeep = Color(0xFFC98A00)
+val BeeYellowSoft = Color(0xFFFFF8DC)
+val BeeYellowBorder = Color(0xFFF5C400)
+val BeeTeal = Color(0xFF00A6A6)
+val BeeTealSoft = Color(0xFFE6F7F7)
+val BeeCoralSoft = Color(0xFFFFECEE)
+val BeeCoralText = Color(0xFFD9304E)
+val BeeMintSoft = Color(0xFFE6F6F2)
+val BeeHexLine = Color(0xFFEEE0A4)
+val SimpleCanvas = Color(0xFFF9FAFC)
+

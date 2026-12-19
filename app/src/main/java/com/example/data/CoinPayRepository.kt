@@ -828,19 +828,23 @@ class CoinPayRepository(
         bankName: String,
         accountNumber: String,
         ifscCode: String,
-        upiId: String
+        upiId: String,
+        phoneNumber: String = ""
     ): Result<Unit> {
         val cleanHolder = accountHolderName.trim().take(60)
         val cleanBank = bankName.trim().take(60)
         val cleanAcc = accountNumber.trim().filter { it.isDigit() }
         val cleanIfsc = ifscCode.trim().uppercase()
         val cleanUpi = upiId.trim().lowercase()
+        val cleanPhone = phoneNumber.trim().filter { it.isDigit() }.let {
+            if (it.length == 12 && it.startsWith("91")) it.drop(2) else it
+        }
 
         if (cleanHolder.length < 2) {
             return Result.failure(IllegalArgumentException("Enter account holder name"))
         }
         if (cleanBank.length < 2) {
-            return Result.failure(IllegalArgumentException("Enter bank name (e.g. SBI, HDFC, BOB)"))
+            return Result.failure(IllegalArgumentException("Enter bank name (e.g. State Bank of India, HDFC, BOB)"))
         }
         if (!cleanAcc.matches(Regex("^[0-9]{9,18}$"))) {
             return Result.failure(IllegalArgumentException("Enter a valid 9–18 digit bank account number"))
@@ -850,6 +854,9 @@ class CoinPayRepository(
         }
         if (cleanUpi.isNotEmpty() && !isValidUpiId(cleanUpi)) {
             return Result.failure(IllegalArgumentException("Enter a valid UPI ID or leave blank"))
+        }
+        if (cleanPhone.isNotEmpty() && !cleanPhone.matches(Regex("^[0-9]{10}$"))) {
+            return Result.failure(IllegalArgumentException("Enter a valid 10-digit mobile number or leave blank"))
         }
 
         return try {
@@ -864,6 +871,7 @@ class CoinPayRepository(
                         "accountNumber" to cleanAcc,
                         "ifscCode" to cleanIfsc,
                         "upiId" to cleanUpi,
+                        "phoneNumber" to cleanPhone,
                         "updatedAt" to FieldValue.serverTimestamp()
                     )
                 ).await()
@@ -876,6 +884,7 @@ class CoinPayRepository(
                         "accountNumber" to cleanAcc,
                         "ifscCode" to cleanIfsc,
                         "upiId" to cleanUpi,
+                        "phoneNumber" to cleanPhone,
                         "createdAt" to FieldValue.serverTimestamp(),
                         "updatedAt" to FieldValue.serverTimestamp()
                     )

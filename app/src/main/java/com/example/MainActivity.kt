@@ -85,6 +85,7 @@ import com.example.data.ADMIN_EMAIL
 import com.example.data.CoinPayRepository
 import com.example.data.signOutFromFirebase
 import com.example.ui.CoinPayViewModel
+import com.example.ui.screens.AccountRegistrationScreen
 import com.example.ui.screens.AdminPanelScreen
 import com.example.ui.screens.HistoryScreen
 import com.example.ui.screens.HomeScreen
@@ -92,7 +93,10 @@ import com.example.ui.screens.LoginScreen
 import com.example.ui.screens.PayScreen
 import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.ReferScreen
+import com.example.ui.screens.ScratchRewardsScreen
 import com.example.ui.screens.WalletScreen
+import com.example.ui.theme.BeeYellowDeep
+import com.example.ui.theme.BeeYellowSoft
 import com.example.ui.theme.CanvasBg
 import com.example.ui.theme.CoinPayTheme
 import com.example.ui.theme.InkPrimary
@@ -117,6 +121,8 @@ const val ROUTE_HISTORY = "history"
 const val ROUTE_PROFILE = "profile"
 const val ROUTE_WALLET = "wallet"
 const val ROUTE_ADMIN = "admin"
+const val ROUTE_ACCOUNT = "account"
+const val ROUTE_SCRATCH_REWARDS = "scratch_rewards"
 
 private data class NavDestination(
     val route: String,
@@ -337,11 +343,15 @@ fun CoinPayAuthenticatedApp(
     val snackbarHostState = remember { SnackbarHostState() }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
-    val isFullScreen = currentRoute == ROUTE_ADMIN || currentRoute == ROUTE_WALLET
+    val isFullScreen = currentRoute == ROUTE_ADMIN ||
+        currentRoute == ROUTE_WALLET ||
+        currentRoute == ROUTE_ACCOUNT ||
+        currentRoute == ROUTE_SCRATCH_REWARDS
 
     var showAdminRestrictedDialog by remember { mutableStateOf(false) }
     var prefillInviteCode by remember(currentUserId) { mutableStateOf<String?>(null) }
     var payInitialTab by remember(currentUserId) { mutableIntStateOf(0) }
+    var accountInitialPage by remember(currentUserId) { mutableIntStateOf(0) }
     var autoLaunchScanner by remember(currentUserId) { mutableStateOf(false) }
 
     val navigateTopLevel: (String) -> Unit = { route ->
@@ -423,9 +433,9 @@ fun CoinPayAuthenticatedApp(
                             },
                             label = { Text(stringResource(dest.labelRes)) },
                             colors = NavigationRailItemDefaults.colors(
-                                selectedIconColor = NaviPurple,
-                                selectedTextColor = NaviPurple,
-                                indicatorColor = NaviPurpleSoft,
+                                selectedIconColor = InkPrimary,
+                                selectedTextColor = BeeYellowDeep,
+                                indicatorColor = BeeYellowSoft,
                                 unselectedIconColor = InkSecondary,
                                 unselectedTextColor = InkSecondary
                             ),
@@ -468,9 +478,9 @@ fun CoinPayAuthenticatedApp(
                                         )
                                     },
                                     colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = NaviPurple,
-                                        selectedTextColor = NaviPurple,
-                                        indicatorColor = NaviPurpleSoft,
+                                        selectedIconColor = InkPrimary,
+                                        selectedTextColor = BeeYellowDeep,
+                                        indicatorColor = BeeYellowSoft,
                                         unselectedIconColor = InkSecondary,
                                         unselectedTextColor = InkSecondary
                                     ),
@@ -502,9 +512,8 @@ fun CoinPayAuthenticatedApp(
                                 navigateTopLevel(ROUTE_PAY)
                             },
                             onOpenBank = {
-                                payInitialTab = 2
-                                autoLaunchScanner = false
-                                navigateTopLevel(ROUTE_PAY)
+                                accountInitialPage = 0
+                                navController.navigate(ROUTE_ACCOUNT)
                             },
                             onOpenRecharge = {
                                 payInitialTab = 1
@@ -512,12 +521,12 @@ fun CoinPayAuthenticatedApp(
                                 navigateTopLevel(ROUTE_PAY)
                             },
                             onOpenMyQr = {
-                                payInitialTab = 2
-                                autoLaunchScanner = false
-                                navigateTopLevel(ROUTE_PAY)
+                                accountInitialPage = 0
+                                navController.navigate(ROUTE_ACCOUNT)
                             },
                             onOpenWallet = { navController.navigate(ROUTE_WALLET) },
                             onOpenRewards = { navigateTopLevel(ROUTE_REWARDS) },
+                            onOpenScratchRewards = { navController.navigate(ROUTE_SCRATCH_REWARDS) },
                             onOpenHistory = { navigateTopLevel(ROUTE_HISTORY) },
                             onOpenAdmin = openAdminOrNotice,
                             onClaimDailyBonus = viewModel::claimDailyBonus,
@@ -528,11 +537,22 @@ fun CoinPayAuthenticatedApp(
                         ReferScreen(
                             uiState = uiState,
                             initialInviteCode = prefillInviteCode,
+                            onBack = { navigateTopLevel(ROUTE_HOME) },
+                            onOpenHistory = { navigateTopLevel(ROUTE_HISTORY) },
+                            onOpenWallet = { navController.navigate(ROUTE_WALLET) },
+                            onOpenScratchRewards = { navController.navigate(ROUTE_SCRATCH_REWARDS) },
                             onClaimDailyBonus = viewModel::claimDailyBonus,
                             onRedeemReferral = { input ->
                                 prefillInviteCode = null
                                 viewModel.claimReferralBonus(input)
                             }
+                        )
+                    }
+                    composable(ROUTE_SCRATCH_REWARDS) {
+                        ScratchRewardsScreen(
+                            uiState = uiState,
+                            onBack = { navController.popBackStack() },
+                            onClaimDailyBonus = viewModel::claimDailyBonus
                         )
                     }
                     composable(ROUTE_PAY) {
@@ -556,9 +576,8 @@ fun CoinPayAuthenticatedApp(
                             uiState = uiState,
                             onOpenWallet = { navController.navigate(ROUTE_WALLET) },
                             onOpenMyQr = {
-                                payInitialTab = 2
-                                autoLaunchScanner = false
-                                navigateTopLevel(ROUTE_PAY)
+                                accountInitialPage = 0
+                                navController.navigate(ROUTE_ACCOUNT)
                             },
                             onOpenAdmin = openAdminOrNotice,
                             onMarkNotificationsRead = viewModel::markNotificationsRead,
@@ -567,6 +586,20 @@ fun CoinPayAuthenticatedApp(
                             onLogout = {
                                 signOutFromFirebase(credentialManager = credentialManager, scope = scope)
                             }
+                        )
+                    }
+                    composable(ROUTE_ACCOUNT) {
+                        AccountRegistrationScreen(
+                            uiState = uiState,
+                            initialPage = accountInitialPage,
+                            isProcessing = isSendingCoins,
+                            onBack = { navController.popBackStack() },
+                            onOpenShopPay = {
+                                payInitialTab = 0
+                                autoLaunchScanner = true
+                                navigateTopLevel(ROUTE_PAY)
+                            },
+                            onSaveBankAccount = viewModel::saveBankAccount
                         )
                     }
                     composable(ROUTE_WALLET) {

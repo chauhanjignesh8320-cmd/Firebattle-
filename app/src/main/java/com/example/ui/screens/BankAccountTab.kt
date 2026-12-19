@@ -69,12 +69,14 @@ fun BankAccountCardContent(
         accountNumber: String,
         ifscCode: String,
         upiId: String,
+        phoneNumber: String,
         onSaved: () -> Unit
     ) -> Unit,
     onLinkedSuccess: () -> Unit = {}
 ) {
     val context = LocalContext.current
     var holderName by remember { mutableStateOf(bankAccount?.accountHolderName.orEmpty()) }
+    var phoneNumber by remember { mutableStateOf(bankAccount?.phoneNumber.orEmpty()) }
     var bankName by remember { mutableStateOf(bankAccount?.bankName.orEmpty()) }
     var accountNumber by remember { mutableStateOf(bankAccount?.accountNumber.orEmpty()) }
     var ifscCode by remember { mutableStateOf(bankAccount?.ifscCode.orEmpty()) }
@@ -83,6 +85,7 @@ fun BankAccountCardContent(
     LaunchedEffect(bankAccount?.accountNumber, bankAccount?.ifscCode, bankAccount?.updatedAt) {
         if (bankAccount != null) {
             if (holderName.isBlank()) holderName = bankAccount.accountHolderName
+            if (phoneNumber.isBlank()) phoneNumber = bankAccount.phoneNumber
             if (bankName.isBlank()) bankName = bankAccount.bankName
             if (accountNumber.isBlank()) accountNumber = bankAccount.accountNumber
             if (ifscCode.isBlank()) ifscCode = bankAccount.ifscCode
@@ -280,6 +283,20 @@ fun BankAccountCardContent(
                 )
 
                 OutlinedTextField(
+                    value = phoneNumber,
+                    onValueChange = { next ->
+                        if (next.length <= 10 && next.all { it.isDigit() }) phoneNumber = next
+                    },
+                    label = { Text("Mobile Number (+91, optional)") },
+                    placeholder = { Text("10-digit number") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("bank_phone_input")
+                )
+
+                OutlinedTextField(
                     value = bankName,
                     onValueChange = { if (it.length <= 60) bankName = it },
                     label = { Text("Bank Name") },
@@ -371,7 +388,7 @@ fun BankAccountCardContent(
                                 Toast.makeText(context, "Enter valid UPI ID or leave blank", Toast.LENGTH_SHORT).show()
                             }
                             else -> {
-                                onSaveBankAccount(cleanHolder, cleanBank, cleanAcc, cleanIfsc, cleanUpi, onLinkedSuccess)
+                                onSaveBankAccount(cleanHolder, cleanBank, cleanAcc, cleanIfsc, cleanUpi, phoneNumber.trim(), onLinkedSuccess)
                             }
                         }
                     },

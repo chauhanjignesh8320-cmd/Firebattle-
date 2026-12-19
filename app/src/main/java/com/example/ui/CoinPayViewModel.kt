@@ -266,6 +266,7 @@ class CoinPayViewModel(
         accountNumber: String,
         ifscCode: String,
         upiId: String,
+        phoneNumber: String = "",
         onSaved: () -> Unit = {}
     ) {
         if (_isSendingCoins.value) return
@@ -276,10 +277,11 @@ class CoinPayViewModel(
                 bankName = bankName,
                 accountNumber = accountNumber,
                 ifscCode = ifscCode,
-                upiId = upiId
+                upiId = upiId,
+                phoneNumber = phoneNumber
             )
                 .onSuccess {
-                    _snackbarEvents.emit("Bank Account linked! Now you can make Payments & Recharges.")
+                    _snackbarEvents.emit("Account & Bank registered! Your Primary QR is ready.")
                     onSaved()
                 }
                 .onFailure { err ->

@@ -442,13 +442,16 @@ private fun AdminShopPaymentsTab(
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = if (bank != null) {
-                                        "${bank.bankName} • ${bank.accountNumber} • ${bank.ifscCode}"
+                                        buildString {
+                                            append("${bank.bankName} • ${bank.accountNumber} • ${bank.ifscCode}")
+                                            if (bank.displayPhone.isNotBlank()) append(" • ${bank.displayPhone}")
+                                        }
                                     } else {
                                         pay.bankSummary.ifBlank { "No linked bank account" }
                                     },
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (bank != null) ConsoleTextPrimary else DangerRed,
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
