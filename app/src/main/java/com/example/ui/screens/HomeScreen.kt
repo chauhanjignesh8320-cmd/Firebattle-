@@ -29,11 +29,13 @@ import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.CardGiftcard
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Share
@@ -115,6 +117,8 @@ fun HomeScreen(
     uiState: CoinPayUiState,
     onPayFriend: (handleSlug: String?) -> Unit,
     onScanShopQr: () -> Unit,
+    onOpenBank: () -> Unit,
+    onOpenRecharge: () -> Unit,
     onOpenMyQr: () -> Unit,
     onOpenWallet: () -> Unit,
     onOpenRewards: () -> Unit,
@@ -205,37 +209,37 @@ fun HomeScreen(
                     verticalAlignment = Alignment.Top
                 ) {
                     MintQuickAction(
+                        icon = if (uiState.hasBankAccount) Icons.Default.CheckCircle else Icons.Default.AccountBalance,
+                        label = if (uiState.hasBankAccount) "Bank\nlinked ✓" else "Add\nbank",
+                        testTag = "quick_action_bank",
+                        onClick = onOpenBank,
+                        modifier = Modifier.weight(1f)
+                    )
+                    MintQuickAction(
                         icon = Icons.Default.QrCodeScanner,
-                        label = "Scan shop\nQR code",
+                        label = "Shop\npay",
                         testTag = "quick_action_pay",
                         onClick = onScanShopQr,
                         modifier = Modifier.weight(1f)
                     )
                     MintQuickAction(
-                        icon = Icons.Default.AccountBalance,
-                        label = "Pay shop\nUPI ID",
-                        testTag = "quick_action_shop_upi",
-                        onClick = { onPayFriend(null) },
+                        icon = Icons.Default.PhoneAndroid,
+                        label = "Recharge\n& bills",
+                        testTag = "quick_action_recharge",
+                        onClick = onOpenRecharge,
                         modifier = Modifier.weight(1f)
                     )
                     MintQuickAction(
                         icon = Icons.Default.AccountBalanceWallet,
-                        label = "Redeem to\nUPI ID",
+                        label = "UPI\nredeem",
                         testTag = "quick_action_upi",
                         onClick = onOpenWallet,
-                        modifier = Modifier.weight(1f)
-                    )
-                    MintQuickAction(
-                        icon = Icons.Outlined.AccountBalanceWallet,
-                        label = "Check\nbalance",
-                        testTag = "quick_action_balance",
-                        onClick = { showBalanceDialog = true },
                         modifier = Modifier.weight(1f)
                     )
                 }
             }
 
-            // 4. Compact Action Pills Row (My QR | Copy ID | Share -> +50C | UPI ₹)
+            // 4. Compact Action Pills Row (Bank | Copy ID | Share -> +50C | Balance)
             item {
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp),
@@ -243,10 +247,13 @@ fun HomeScreen(
                 ) {
                     item {
                         CompactActionPill(
-                            icon = Icons.Default.QrCode2,
-                            text = "My QR",
-                            onClick = onOpenMyQr,
-                            testTag = "chip_my_qr"
+                            icon = if (uiState.hasBankAccount) Icons.Default.CheckCircle else Icons.Default.AccountBalance,
+                            text = if (uiState.hasBankAccount) uiState.bankAccount?.summary.orEmpty().ifBlank { "Bank Linked" } else "Add Bank",
+                            bgColor = if (uiState.hasBankAccount) NaviEmeraldSoft else CoinGoldSoft,
+                            borderColor = if (uiState.hasBankAccount) NaviEmerald.copy(alpha = 0.4f) else CoinGold,
+                            textColor = if (uiState.hasBankAccount) NaviEmeraldDark else CoinGoldDeep,
+                            onClick = onOpenBank,
+                            testTag = "chip_my_bank"
                         )
                     }
                     item {
@@ -275,10 +282,10 @@ fun HomeScreen(
                     }
                     item {
                         CompactActionPill(
-                            icon = Icons.Default.AccountBalanceWallet,
-                            text = "UPI Cash",
-                            onClick = onOpenWallet,
-                            testTag = "chip_upi_cash"
+                            icon = Icons.Outlined.AccountBalanceWallet,
+                            text = "Balance",
+                            onClick = { showBalanceDialog = true },
+                            testTag = "chip_check_balance"
                         )
                     }
                 }
@@ -372,10 +379,10 @@ fun HomeScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (uiState.canClaimDailyBonus) {
-                                "Claim your daily Coins"
-                            } else {
-                                "Invite friends & earn 50 Coins"
+                            text = when {
+                                !uiState.hasBankAccount -> "Add your Bank Account first"
+                                uiState.canClaimDailyBonus -> "Claim your daily Coins"
+                                else -> "Invite friends & earn 50 Coins"
                             },
                             style = MaterialTheme.typography.titleSmall,
                             color = InkPrimary,
@@ -384,10 +391,10 @@ fun HomeScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = if (uiState.canClaimDailyBonus) {
-                                "Day ${uiState.profile.dailyStreak + 1} streak bonus is ready"
-                            } else {
-                                "1 Refer = ₹5 worth of Coins"
+                            text = when {
+                                !uiState.hasBankAccount -> "Link bank → Pay/Recharge → Admin gives Coins"
+                                uiState.canClaimDailyBonus -> "Day ${uiState.profile.dailyStreak + 1} streak bonus is ready"
+                                else -> "1 Refer = ₹5 worth of Coins"
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = InkSecondary,
@@ -398,7 +405,11 @@ fun HomeScreen(
                     Spacer(modifier = Modifier.width(8.dp))
                     Button(
                         onClick = {
-                            if (uiState.canClaimDailyBonus) onClaimDailyBonus() else onOpenRewards()
+                            when {
+                                !uiState.hasBankAccount -> onOpenBank()
+                                uiState.canClaimDailyBonus -> onClaimDailyBonus()
+                                else -> onOpenRewards()
+                            }
                         },
                         shape = RoundedCornerShape(10.dp),
                         colors = ButtonDefaults.buttonColors(
@@ -411,7 +422,11 @@ fun HomeScreen(
                             .testTag("home_reminder_cta_btn")
                     ) {
                         Text(
-                            text = if (uiState.canClaimDailyBonus) "Claim" else "Invite",
+                            text = when {
+                                !uiState.hasBankAccount -> "Add Bank"
+                                uiState.canClaimDailyBonus -> "Claim"
+                                else -> "Invite"
+                            },
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold
                         )

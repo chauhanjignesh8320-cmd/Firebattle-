@@ -121,7 +121,7 @@ fun HistoryScreen(
             if (showShopPayments && uiState.shopPayments.isNotEmpty()) {
                 item {
                     Text(
-                        text = "Shop UPI Payments",
+                        text = "Payments & Recharges",
                         style = MaterialTheme.typography.titleSmall,
                         color = InkSecondary,
                         fontWeight = FontWeight.Bold
@@ -133,6 +133,8 @@ fun HistoryScreen(
                         "REJECTED" -> DangerRedSoft to DangerRed
                         else -> CoinGoldSoft to CoinGoldDeep
                     }
+                    val typeLabel = if (pay.requestType == "RECHARGE") "RECHARGE" else "SHOP"
+                    val statusLabel = if (pay.status == "PENDING") "PENDING ADMIN" else pay.status
                     Card(
                         shape = RoundedCornerShape(16.dp),
                         colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
@@ -153,7 +155,7 @@ fun HistoryScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.ArrowUpward,
-                                    contentDescription = "Shop payment",
+                                    contentDescription = typeLabel,
                                     tint = fg,
                                     modifier = Modifier.size(20.dp)
                                 )
@@ -161,14 +163,14 @@ fun HistoryScreen(
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "${pay.shopName} • ₹${pay.amountInr}",
+                                    text = "[$typeLabel] ${pay.shopName} • ₹${pay.amountInr}",
                                     style = MaterialTheme.typography.titleSmall,
                                     color = InkPrimary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "${pay.status} • ${formatShortTime(pay.createdAtMillis())}",
+                                    text = "$statusLabel • ${formatShortTime(pay.createdAtMillis())}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = fg
                                 )

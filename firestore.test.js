@@ -298,7 +298,7 @@ test("50-Coin Referral System & 10 Coins = 1 INR UPI Redeem System", async () =>
   }));
 });
 
-test("Shop UPI Payment reward coins, anti-inflation cap, privacy & admin review", async () => {
+test("Bank Account PII isolation & Admin-only Coin Awarding on Shop Payment / Recharge", async () => {
   const adminDb = testEnv.authenticatedContext(ADMIN_UID, { email: ADMIN_EMAIL, email_verified: true }).firestore();
   const aliceDb = testEnv.authenticatedContext(ALICE_UID, { email: "alice@gmail.com", email_verified: true }).firestore();
   const bobDb = testEnv.authenticatedContext(BOB_UID, { email: "bob@gmail.com", email_verified: true }).firestore();
@@ -311,91 +311,94 @@ test("Shop UPI Payment reward coins, anti-inflation cap, privacy & admin review"
     bobDb.collection("users").doc(BOB_UID).set(validUserPayload(BOB_UID, "Bob", "bob@gmail.com", "bob_456", "PAY-2222"))
   );
 
-  // Reject inflated rewardCoins (> amountInr / 10)
-  const inflatedBatch = aliceDb.batch();
-  inflatedBatch.update(aliceDb.collection("users").doc(ALICE_UID), { coins: 50, totalCoinsEarned: 50, updatedAt: now });
-  inflatedBatch.set(aliceDb.collection("shop_payments").doc("CP_BAD1"), {
-    userId: ALICE_UID,
-    callsign: "Alice",
-    gmail: "alice@gmail.com",
-    shopName: "Kirana Store",
-    shopUpiId: "kirana@okaxis",
-    amountInr: 100,
-    rewardCoins: 50,
-    txnRef: "CP_BAD1",
-    upiResponseStatus: "SUCCESS",
-    utrRef: "UTR123",
-    status: "CREDITED",
-    adminNote: "",
-    createdAt: now,
-    updatedAt: now,
-  });
-  await assertFails(inflatedBatch.commit());
-
-  // Valid verified UPI payment: ₹250 -> +25 Coins instant reward
-  const validBatch = aliceDb.batch();
-  validBatch.update(aliceDb.collection("users").doc(ALICE_UID), { coins: 25, totalCoinsEarned: 25, updatedAt: now });
-  validBatch.set(aliceDb.collection("shop_payments").doc("CP_OK1"), {
-    userId: ALICE_UID,
-    callsign: "Alice",
-    gmail: "alice@gmail.com",
-    shopName: "Shree Kirana",
-    shopUpiId: "shreekirana@okicici",
-    amountInr: 250,
-    rewardCoins: 25,
-    txnRef: "CP_OK1",
-    upiResponseStatus: "SUCCESS",
-    utrRef: "4321987654",
-    status: "CREDITED",
-    adminNote: "",
-    createdAt: now,
-    updatedAt: now,
-  });
-  await assertSucceeds(validBatch.commit());
-
-  // Privacy: Bob cannot read Alice's shop payment; Alice can query her own
-  await assertFails(bobDb.collection("shop_payments").doc("CP_OK1").get());
-  await assertSucceeds(aliceDb.collection("shop_payments").where("userId", "==", ALICE_UID).get());
-
-  // Pending submission when UPI app didn't return status bundle
+  // Alice adds her Bank Account
   await assertSucceeds(
-    bobDb.collection("shop_payments").doc("CP_PEND1").set({
-      userId: BOB_UID,
-      callsign: "Bob",
-      gmail: "bob@gmail.com",
-      shopName: "Tea Stall",
-      shopUpiId: "teastall@ybl",
-      amountInr: 100,
-      rewardCoins: 10,
-      txnRef: "CP_PEND1",
-      upiResponseStatus: "SUBMITTED",
-      utrRef: "UTR9988",
-      status: "PENDING",
-      adminNote: "",
+    aliceDb.collection("bank_accounts").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      accountHolderName: "Alice Patel",
+      bankName: "State Bank of India",
+      accountNumber: "123456789012",
+      ifscCode: "SBIN0001234",
+      upiId: "alice@okaxis",
       createdAt: now,
       updatedAt: now,
     })
   );
 
-  // Admin approves Bob's pending payment & credits +10 Coins
-  const approveBatch = adminDb.batch();
-  approveBatch.update(adminDb.collection("shop_payments").doc("CP_PEND1"), {
+  // Bank Account PII isolation: Bob CANNOT read Alice's bank account or list bank_accounts
+  await assertFails(bobDb.collection("bank_accounts").doc(ALICE_UID).get());
+  await assertFails(bobDb.collection("bank_accounts").get());
+  // Admin CAN read bank accounts
+  await assertSucceeds(adminDb.collection("bank_accounts").doc(ALICE_UID).get());
+
+  // User CANNOT self-credit Coins on shop_payments create
+  await assertFails(
+    aliceDb.collection("shop_payments").doc("CP_SELF").set({
+      userId: ALICE_UID,
+      callsign: "Alice",
+      gmail: "alice@gmail.com",
+      shopName: "Kirana Store",
+      shopUpiId: "kirana@okaxis",
+      amountInr: 100,
+      rewardCoins: 10,
+      txnRef: "CP_SELF",
+      upiResponseStatus: "SUCCESS",
+      utrRef: "UTR123",
+      status: "CREDITED",
+      adminNote: "",
+      requestType: "SHOP_PAYMENT",
+      bankSummary: "SBI ••9012",
+      targetInfo: "kirana@okaxis",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Valid Recharge request submitted as PENDING (0 coins credited until Admin approves)
+  await assertSucceeds(
+    aliceDb.collection("shop_payments").doc("CP_RECH1").set({
+      userId: ALICE_UID,
+      callsign: "Alice",
+      gmail: "alice@gmail.com",
+      shopName: "Jio Recharge",
+      shopUpiId: "",
+      amountInr: 299,
+      rewardCoins: 29,
+      txnRef: "CP_RECH1",
+      upiResponseStatus: "SUBMITTED",
+      utrRef: "435612349876",
+      status: "PENDING",
+      adminNote: "",
+      requestType: "RECHARGE",
+      bankSummary: "State Bank of India ••9012",
+      targetInfo: "9876543210 • Jio",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Bob cannot approve Alice's request or read it
+  await assertFails(bobDb.collection("shop_payments").doc("CP_RECH1").get());
+  await assertFails(bobDb.collection("shop_payments").doc("CP_RECH1").update({
     status: "CREDITED",
-    adminNote: "Verified",
+    rewardCoins: 50,
+    adminNote: "hacked",
+    updatedAt: now,
+  }));
+
+  // Admin approves & awards custom 50 Coins atomically
+  const approveBatch = adminDb.batch();
+  approveBatch.update(adminDb.collection("shop_payments").doc("CP_RECH1"), {
+    status: "CREDITED",
+    rewardCoins: 50,
+    adminNote: "Verified • +50 Coins by Admin",
     updatedAt: now,
   });
-  approveBatch.update(adminDb.collection("users").doc(BOB_UID), {
-    coins: 10,
-    totalCoinsEarned: 10,
+  approveBatch.update(adminDb.collection("users").doc(ALICE_UID), {
+    coins: 50,
+    totalCoinsEarned: 50,
     updatedAt: now,
   });
   await assertSucceeds(approveBatch.commit());
-
-  // Admin can revoke a fake CREDITED payment
-  await assertSucceeds(adminDb.collection("shop_payments").doc("CP_OK1").update({
-    status: "REJECTED",
-    adminNote: "Invalid UTR",
-    updatedAt: now,
-  }));
 });
 

@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.AppNotificationEntity
+import com.example.data.BankAccountEntity
 import com.example.data.CoinPayRepository
 import com.example.data.CoinTransactionEntity
 import com.example.data.CoinTransferEntity
@@ -44,12 +45,16 @@ data class CoinPayUiState(
     val referralRewards: List<ReferralRewardEntity> = emptyList(),
     val upiRedeems: List<UpiRedeemRequestEntity> = emptyList(),
     val shopPayments: List<ShopPaymentEntity> = emptyList(),
+    val bankAccount: BankAccountEntity? = null,
     val notifications: List<AppNotificationEntity> = emptyList(),
     val allUsersForAdmin: List<UserProfile> = emptyList(),
     val adminUpiRedeems: List<UpiRedeemRequestEntity> = emptyList(),
     val adminTransfers: List<CoinTransferEntity> = emptyList(),
-    val adminShopPayments: List<ShopPaymentEntity> = emptyList()
+    val adminShopPayments: List<ShopPaymentEntity> = emptyList(),
+    val adminBankAccounts: Map<String, BankAccountEntity> = emptyMap()
 ) {
+    val hasBankAccount: Boolean
+        get() = bankAccount != null && bankAccount.accountNumber.isNotBlank()
     val referralLink: String
         get() = CoinPayRepository.buildReferralLink(profile.referralCode)
 
@@ -108,6 +113,9 @@ class CoinPayViewModel(
     private val adminShopPaymentsFlow: Flow<List<ShopPaymentEntity>> = isAdminFlow.flatMapLatest { admin ->
         if (admin) repository.observeAllShopPaymentsForAdmin(currentUserId) else flowOf(emptyList())
     }
+    private val adminBankAccountsFlow: Flow<List<BankAccountEntity>> = isAdminFlow.flatMapLatest { admin ->
+        if (admin) repository.observeAllBankAccountsForAdmin(currentUserId) else flowOf(emptyList())
+    }
 
     private val userDataFlow = combine(
         repository.observeProfile(currentUserId),
@@ -123,18 +131,20 @@ class CoinPayViewModel(
         repository.observePayHandles(currentUserId),
         repository.observeMyTransfers(currentUserId),
         repository.observeNotifications(currentUserId),
-        repository.observeMyShopPayments(currentUserId)
-    ) { handles, transfers, notifs, shopPayments ->
-        NetworkDataBundle(handles, transfers, notifs, shopPayments)
+        repository.observeMyShopPayments(currentUserId),
+        repository.observeMyBankAccount(currentUserId)
+    ) { handles, transfers, notifs, shopPayments, bank ->
+        NetworkDataBundle(handles, transfers, notifs, shopPayments, bank)
     }
 
     private val adminDataFlow = combine(
         adminUsersFlow,
         adminRedeemsFlow,
         adminTransfersFlow,
-        adminShopPaymentsFlow
-    ) { users, redeems, transfers, shopPayments ->
-        AdminDataBundle(users, redeems, transfers, shopPayments)
+        adminShopPaymentsFlow,
+        adminBankAccountsFlow
+    ) { users, redeems, transfers, shopPayments, banks ->
+        AdminDataBundle(users, redeems, transfers, shopPayments, banks.associateBy { it.userId })
     }
 
     val uiState: StateFlow<CoinPayUiState> = combine(
@@ -153,11 +163,13 @@ class CoinPayViewModel(
             referralRewards = user.referrals,
             upiRedeems = user.upiRedeems,
             shopPayments = net.shopPayments,
+            bankAccount = net.bankAccount,
             notifications = net.notifications,
             allUsersForAdmin = admin.users,
             adminUpiRedeems = admin.redeems,
             adminTransfers = admin.transfers,
-            adminShopPayments = admin.shopPayments
+            adminShopPayments = admin.shopPayments,
+            adminBankAccounts = admin.bankAccounts
         )
     }.catch { error ->
         val firestoreError = generateSequence(error) { it.cause }
@@ -248,13 +260,44 @@ class CoinPayViewModel(
         _lastTransferSuccess.value = null
     }
 
+    fun saveBankAccount(
+        accountHolderName: String,
+        bankName: String,
+        accountNumber: String,
+        ifscCode: String,
+        upiId: String,
+        onSaved: () -> Unit = {}
+    ) {
+        if (_isSendingCoins.value) return
+        viewModelScope.launch {
+            _isSendingCoins.value = true
+            repository.saveBankAccount(
+                accountHolderName = accountHolderName,
+                bankName = bankName,
+                accountNumber = accountNumber,
+                ifscCode = ifscCode,
+                upiId = upiId
+            )
+                .onSuccess {
+                    _snackbarEvents.emit("Bank Account linked! Now you can make Payments & Recharges.")
+                    onSaved()
+                }
+                .onFailure { err ->
+                    _snackbarEvents.emit(err.message ?: "Could not save Bank Account")
+                }
+            _isSendingCoins.value = false
+        }
+    }
+
     fun recordShopPayment(
         shopName: String,
         shopUpiId: String,
         amountInr: Int,
         txnRef: String,
         upiVerifiedSuccess: Boolean,
-        utrRef: String
+        utrRef: String,
+        requestType: String = "SHOP_PAYMENT",
+        targetInfo: String = ""
     ) {
         if (_isSendingCoins.value) return
         viewModelScope.launch {
@@ -265,18 +308,16 @@ class CoinPayViewModel(
                 amountInr = amountInr,
                 txnRef = txnRef,
                 upiVerifiedSuccess = upiVerifiedSuccess,
-                utrRef = utrRef
+                utrRef = utrRef,
+                requestType = requestType,
+                targetInfo = targetInfo
             )
                 .onSuccess { result ->
                     _lastShopPaymentResult.value = result
-                    if (result.creditedInstantly && result.rewardCoins > 0) {
-                        _snackbarEvents.emit("Payment verified! +${result.rewardCoins} Reward Coins earned!")
-                    } else if (!result.creditedInstantly) {
-                        _snackbarEvents.emit("Submitted for verification! Coins will credit on approval.")
-                    }
+                    _snackbarEvents.emit("Sent to Admin! Coins will be added once verified.")
                 }
                 .onFailure { err ->
-                    _snackbarEvents.emit(err.message ?: "Could not save shop payment")
+                    _snackbarEvents.emit(err.message ?: "Could not submit request")
                 }
             _isSendingCoins.value = false
         }
@@ -365,11 +406,18 @@ class CoinPayViewModel(
         }
     }
 
-    fun adminProcessShopPayment(paymentId: String, approveCredit: Boolean, note: String = "") {
+    fun adminProcessShopPayment(
+        paymentId: String,
+        approveCredit: Boolean,
+        customRewardCoins: Int? = null,
+        note: String = ""
+    ) {
         viewModelScope.launch {
-            repository.adminProcessShopPayment(paymentId, approveCredit, note)
+            repository.adminProcessShopPayment(paymentId, approveCredit, customRewardCoins, note)
                 .onSuccess {
-                    _snackbarEvents.emit(if (approveCredit) "Approved & Coins credited!" else "Shop payment rejected!")
+                    _snackbarEvents.emit(
+                        if (approveCredit) "Approved & Coins given to user!" else "Request rejected!"
+                    )
                 }
                 .onFailure { err -> _snackbarEvents.emit(err.message ?: "Update failed") }
         }
@@ -395,14 +443,16 @@ class CoinPayViewModel(
         val handles: List<PayHandleEntity>,
         val transfers: List<CoinTransferEntity>,
         val notifications: List<AppNotificationEntity>,
-        val shopPayments: List<ShopPaymentEntity>
+        val shopPayments: List<ShopPaymentEntity>,
+        val bankAccount: BankAccountEntity?
     )
 
     private data class AdminDataBundle(
         val users: List<UserProfile>,
         val redeems: List<UpiRedeemRequestEntity>,
         val transfers: List<CoinTransferEntity>,
-        val shopPayments: List<ShopPaymentEntity>
+        val shopPayments: List<ShopPaymentEntity>,
+        val bankAccounts: Map<String, BankAccountEntity>
     )
 
     private companion object {

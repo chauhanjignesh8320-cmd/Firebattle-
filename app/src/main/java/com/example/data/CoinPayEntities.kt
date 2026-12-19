@@ -124,6 +124,29 @@ data class AppNotificationEntity(
 
 @Keep
 @IgnoreExtraProperties
+data class BankAccountEntity(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val accountHolderName: String = "",
+    val bankName: String = "",
+    val accountNumber: String = "",
+    val ifscCode: String = "",
+    val upiId: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
+) {
+    val maskedAccount: String
+        get() = if (accountNumber.length >= 4) "••••${accountNumber.takeLast(4)}" else accountNumber
+
+    val summary: String
+        get() {
+            val shortBank = bankName.trim().take(24).ifBlank { "Bank" }
+            return "$shortBank ••${accountNumber.takeLast(4)}"
+        }
+}
+
+@Keep
+@IgnoreExtraProperties
 data class ShopPaymentEntity(
     @DocumentId val id: String = "",
     val userId: String = "",
@@ -136,8 +159,11 @@ data class ShopPaymentEntity(
     val txnRef: String = "",
     val upiResponseStatus: String = "SUBMITTED", // SUCCESS, SUBMITTED
     val utrRef: String = "",
-    val status: String = "PENDING", // CREDITED, PENDING, REJECTED
+    val status: String = "PENDING", // PENDING, CREDITED, REJECTED
     val adminNote: String = "",
+    val requestType: String = "SHOP_PAYMENT", // SHOP_PAYMENT, RECHARGE
+    val bankSummary: String = "",
+    val targetInfo: String = "",
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {

@@ -27,6 +27,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.Campaign
@@ -71,6 +72,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.data.BankAccountEntity
 import com.example.data.CoinPayRepository
 import com.example.data.ShopPaymentEntity
 import com.example.data.UpiRedeemRequestEntity
@@ -88,7 +90,7 @@ private val ConsoleTextPrimary = Color(0xFFF3F4F6)
 private val ConsoleTextSecondary = Color(0xFF9CA3AF)
 
 private enum class AdminTab(val label: String, val icon: ImageVector) {
-    SHOP_PAYS("Shop Pays", Icons.Default.SwapHoriz),
+    SHOP_PAYS("Requests", Icons.Default.SwapHoriz),
     DEPOSITS("Deposits", Icons.Default.AddCircle),
     WITHDRAW("Withdraw", Icons.Default.AccountBalanceWallet),
     USERS("Users", Icons.Default.People),
@@ -100,7 +102,7 @@ fun AdminPanelScreen(
     uiState: CoinPayUiState,
     onBackToPlayer: () -> Unit,
     onAdjustUserCoins: (targetUserId: String, amount: Int, isGrant: Boolean, reason: String) -> Unit,
-    onProcessShopPayment: (paymentId: String, approveCredit: Boolean, note: String) -> Unit,
+    onProcessShopPayment: (paymentId: String, approveCredit: Boolean, customRewardCoins: Int?, note: String) -> Unit,
     onProcessUpiRedeem: (redeemId: String, approvePaid: Boolean, note: String) -> Unit,
     onPublishAnnouncement: (title: String, message: String) -> Unit,
     onLogout: () -> Unit
@@ -110,6 +112,7 @@ fun AdminPanelScreen(
     var selectedTab by remember { mutableIntStateOf(0) }
     var adjustTargetUser by remember { mutableStateOf<UserProfile?>(null) }
     var adjustDefaultGrant by remember { mutableStateOf(true) }
+    var giveCoinsRequest by remember { mutableStateOf<ShopPaymentEntity?>(null) }
 
     val pendingWithdrawCount = uiState.adminUpiRedeems.count { it.status == "PENDING" }
     val pendingShopCount = uiState.adminShopPayments.count { it.status == "PENDING" }
@@ -212,7 +215,7 @@ fun AdminPanelScreen(
                             Text(
                                 text = when {
                                     tab == AdminTab.WITHDRAW && pendingWithdrawCount > 0 -> "UPI ($pendingWithdrawCount)"
-                                    tab == AdminTab.SHOP_PAYS && pendingShopCount > 0 -> "Shop ($pendingShopCount)"
+                                    tab == AdminTab.SHOP_PAYS && pendingShopCount > 0 -> "Req ($pendingShopCount)"
                                     else -> tab.label
                                 },
                                 style = MaterialTheme.typography.labelSmall,
@@ -241,13 +244,16 @@ fun AdminPanelScreen(
             when (AdminTab.entries[selectedTab]) {
                 AdminTab.SHOP_PAYS -> AdminShopPaymentsTab(
                     payments = uiState.adminShopPayments,
+                    bankAccounts = uiState.adminBankAccounts,
+                    onOpenGiveCoins = { giveCoinsRequest = it },
                     onProcess = onProcessShopPayment
                 )
                 AdminTab.DEPOSITS -> AdminUsersTab(
                     users = uiState.allUsersForAdmin,
+                    bankAccounts = uiState.adminBankAccounts,
                     title = "Credit Coins (Deposits)",
                     subtitle = "Tap any user to add Coins with a custom note.",
-                    onPickUser = { user, grant ->
+                    onPickUser = { user, _ ->
                         adjustTargetUser = user
                         adjustDefaultGrant = true
                     },
@@ -255,10 +261,12 @@ fun AdminPanelScreen(
                 )
                 AdminTab.WITHDRAW -> AdminWithdrawTab(
                     requests = uiState.adminUpiRedeems,
+                    bankAccounts = uiState.adminBankAccounts,
                     onProcess = onProcessUpiRedeem
                 )
                 AdminTab.USERS -> AdminUsersTab(
                     users = uiState.allUsersForAdmin,
+                    bankAccounts = uiState.adminBankAccounts,
                     title = "Manage Users",
                     subtitle = "Total registered: ${uiState.allUsersForAdmin.size}",
                     onPickUser = { user, grant ->
@@ -270,6 +278,18 @@ fun AdminPanelScreen(
                 AdminTab.SETTINGS -> AdminBroadcastTab(onPublishAnnouncement = onPublishAnnouncement)
             }
         }
+    }
+
+    giveCoinsRequest?.let { req ->
+        GiveCoinsDialog(
+            request = req,
+            bank = uiState.adminBankAccounts[req.userId],
+            onDismiss = { giveCoinsRequest = null },
+            onConfirm = { coins, note ->
+                onProcessShopPayment(req.id, true, coins, note)
+                giveCoinsRequest = null
+            }
+        )
     }
 
     adjustTargetUser?.let { target ->
@@ -288,7 +308,9 @@ fun AdminPanelScreen(
 @Composable
 private fun AdminShopPaymentsTab(
     payments: List<ShopPaymentEntity>,
-    onProcess: (paymentId: String, approveCredit: Boolean, note: String) -> Unit
+    bankAccounts: Map<String, BankAccountEntity>,
+    onOpenGiveCoins: (ShopPaymentEntity) -> Unit,
+    onProcess: (paymentId: String, approveCredit: Boolean, customRewardCoins: Int?, note: String) -> Unit
 ) {
     val totalInr = payments.filter { it.status != "REJECTED" }.sumOf { it.amountInr }
     val totalCoins = payments.filter { it.status == "CREDITED" }.sumOf { it.rewardCoins }
@@ -303,17 +325,19 @@ private fun AdminShopPaymentsTab(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                ConsoleStatCard("Shop Pays", "${payments.size}", NaviPurple, Modifier.weight(1f))
+                ConsoleStatCard("Requests", "${payments.size}", NaviPurple, Modifier.weight(1f))
                 ConsoleStatCard("Total ₹", "₹$totalInr", NaviEmerald, Modifier.weight(1f))
-                ConsoleStatCard("Coins", "$totalCoins C", CoinGold, Modifier.weight(1f))
+                ConsoleStatCard("Given C", "$totalCoins C", CoinGold, Modifier.weight(1f))
             }
         }
         if (payments.isEmpty()) {
             item {
-                ConsoleEmptyCard("No shop UPI payments recorded yet.")
+                ConsoleEmptyCard("No Shop Payment or Recharge requests yet.")
             }
         } else {
             items(payments, key = { it.id }) { pay ->
+                val isRecharge = pay.requestType == "RECHARGE"
+                val bank = bankAccounts[pay.userId]
                 Card(
                     colors = CardDefaults.cardColors(containerColor = ConsoleCard),
                     shape = RoundedCornerShape(16.dp),
@@ -328,20 +352,37 @@ private fun AdminShopPaymentsTab(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "${pay.callsign} → ${pay.shopName}",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = ConsoleTextPrimary,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = "${pay.shopUpiId} • ₹${pay.amountInr} (+${pay.rewardCoins} C)",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = ConsoleTextSecondary
-                                )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Surface(
+                                    color = if (isRecharge) NaviPurple.copy(alpha = 0.35f) else NaviEmerald.copy(alpha = 0.2f),
+                                    shape = RoundedCornerShape(6.dp)
+                                ) {
+                                    Text(
+                                        text = if (isRecharge) "RECHARGE" else "SHOP",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (isRecharge) Color(0xFFD8C8FF) else NaviEmerald,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                                if (pay.upiResponseStatus == "SUCCESS") {
+                                    Surface(
+                                        color = NaviEmerald.copy(alpha = 0.22f),
+                                        shape = RoundedCornerShape(6.dp)
+                                    ) {
+                                        Text(
+                                            text = "UPI OK",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = NaviEmerald,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
                             }
                             Surface(
                                 color = when (pay.status) {
@@ -364,32 +405,91 @@ private fun AdminShopPaymentsTab(
                                 )
                             }
                         }
+
+                        Text(
+                            text = "${pay.callsign} → ${pay.shopName} • ₹${pay.amountInr}",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = ConsoleTextPrimary,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = buildString {
+                                append(pay.targetInfo.ifBlank { pay.shopUpiId }.ifBlank { "No target" })
+                                append(" • Est: ${pay.rewardCoins} C")
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ConsoleTextSecondary
+                        )
+
+                        // Linked Bank Account summary for Admin verification
+                        Surface(
+                            color = ConsoleSurface,
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.AccountBalance,
+                                    contentDescription = null,
+                                    tint = if (bank != null) NaviEmerald else DangerRed,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = if (bank != null) {
+                                        "${bank.bankName} • ${bank.accountNumber} • ${bank.ifscCode}"
+                                    } else {
+                                        pay.bankSummary.ifBlank { "No linked bank account" }
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (bank != null) ConsoleTextPrimary else DangerRed,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+
                         if (pay.utrRef.isNotBlank()) {
                             Text(
-                                text = "UTR: ${pay.utrRef}",
+                                text = "UTR / Ref: ${pay.utrRef}",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = CoinGold
+                                color = CoinGold,
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
+                        if (pay.adminNote.isNotBlank()) {
+                            Text(
+                                text = "Note: ${pay.adminNote}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = ConsoleTextSecondary
+                            )
+                        }
+
                         if (pay.status == "PENDING") {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Button(
-                                    onClick = { onProcess(pay.id, true, "Verified • +${pay.rewardCoins} Coins") },
+                                    onClick = { onOpenGiveCoins(pay) },
                                     colors = ButtonDefaults.buttonColors(containerColor = NaviEmerald),
                                     modifier = Modifier
-                                        .weight(1f)
+                                        .weight(1.3f)
                                         .height(48.dp)
+                                        .testTag("admin_give_coins_btn_${pay.id}")
                                 ) {
-                                    Text("Approve +${pay.rewardCoins}C", maxLines = 1)
+                                    Text("Give Coins (${pay.rewardCoins}C)", maxLines = 1)
                                 }
                                 Button(
-                                    onClick = { onProcess(pay.id, false, "Rejected • Payment not verified") },
+                                    onClick = { onProcess(pay.id, false, null, "Rejected • Not verified") },
                                     colors = ButtonDefaults.buttonColors(containerColor = DangerRed),
                                     modifier = Modifier
-                                        .weight(1f)
+                                        .weight(0.7f)
                                         .height(48.dp)
                                 ) {
                                     Text("Reject", maxLines = 1)
@@ -397,7 +497,7 @@ private fun AdminShopPaymentsTab(
                             }
                         } else if (pay.status == "CREDITED") {
                             OutlinedButton(
-                                onClick = { onProcess(pay.id, false, "Revoked by Admin") },
+                                onClick = { onProcess(pay.id, false, null, "Revoked by Admin") },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(48.dp)
@@ -415,6 +515,7 @@ private fun AdminShopPaymentsTab(
 @Composable
 private fun AdminWithdrawTab(
     requests: List<UpiRedeemRequestEntity>,
+    bankAccounts: Map<String, BankAccountEntity>,
     onProcess: (redeemId: String, approvePaid: Boolean, note: String) -> Unit
 ) {
     val context = LocalContext.current
@@ -436,6 +537,7 @@ private fun AdminWithdrawTab(
         } else {
             items(requests, key = { it.id }) { req ->
                 val isPending = req.status == "PENDING"
+                val bank = bankAccounts[req.userId]
                 Card(
                     colors = CardDefaults.cardColors(containerColor = ConsoleCard),
                     shape = RoundedCornerShape(16.dp),
@@ -461,6 +563,11 @@ private fun AdminWithdrawTab(
                                     text = "${req.upiId} (${req.coinsDeducted} Coins)",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = ConsoleTextSecondary
+                                )
+                                Text(
+                                    text = bank?.let { "Bank: ${it.summary}" } ?: "No Bank Linked",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (bank != null) NaviEmerald else ConsoleTextSecondary
                                 )
                             }
                             Surface(
@@ -572,6 +679,7 @@ private fun AdminWithdrawTab(
 @Composable
 private fun AdminUsersTab(
     users: List<UserProfile>,
+    bankAccounts: Map<String, BankAccountEntity>,
     title: String,
     subtitle: String,
     creditOnly: Boolean,
@@ -622,6 +730,7 @@ private fun AdminUsersTab(
             }
         }
         items(filtered, key = { it.userId }) { user ->
+            val bank = bankAccounts[user.userId]
             Card(
                 colors = CardDefaults.cardColors(containerColor = ConsoleCard),
                 shape = RoundedCornerShape(16.dp),
@@ -652,6 +761,11 @@ private fun AdminUsersTab(
                             text = "${user.coins} Coins (${CoinPayRepository.formatInrFromCoins(user.coins)})",
                             style = MaterialTheme.typography.labelMedium,
                             color = CoinGold
+                        )
+                        Text(
+                            text = bank?.let { "Bank: ${it.summary}" } ?: "No Bank Linked",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (bank != null) NaviEmerald else ConsoleTextSecondary
                         )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -829,6 +943,99 @@ private fun AdjustCoinsDialog(
                 )
             ) {
                 Text(if (isGrant) "Credit" else "Deduct")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = ConsoleTextSecondary)
+            }
+        }
+    )
+}
+
+@Composable
+private fun GiveCoinsDialog(
+    request: ShopPaymentEntity,
+    bank: BankAccountEntity?,
+    onDismiss: () -> Unit,
+    onConfirm: (coins: Int, note: String) -> Unit
+) {
+    var coinsText by remember(request.id) { mutableStateOf(request.rewardCoins.coerceAtLeast(10).toString()) }
+    var noteText by remember(request.id) { mutableStateOf("Verified ${if (request.requestType == "RECHARGE") "Recharge" else "Shop Pay"}") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = ConsoleCard,
+        title = {
+            Text(
+                text = "Give Coins to ${request.callsign}",
+                color = ConsoleTextPrimary,
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "${if (request.requestType == "RECHARGE") "RECHARGE" else "SHOP PAY"} • ${request.shopName} • ₹${request.amountInr}",
+                    color = CoinGold,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                if (bank != null) {
+                    Text(
+                        text = "Bank: ${bank.bankName} • ${bank.accountNumber} (${bank.ifscCode})",
+                        color = NaviEmerald,
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                }
+                if (request.utrRef.isNotBlank()) {
+                    Text(
+                        text = "UTR: ${request.utrRef}",
+                        color = ConsoleTextSecondary,
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                }
+                OutlinedTextField(
+                    value = coinsText,
+                    onValueChange = { if (it.length <= 4 && it.all { ch -> ch.isDigit() }) coinsText = it },
+                    label = { Text("Coins to Give (0–5000)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = ConsoleTextPrimary,
+                        unfocusedTextColor = ConsoleTextPrimary,
+                        focusedLabelColor = NaviEmerald,
+                        unfocusedLabelColor = ConsoleTextSecondary
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("admin_give_coins_input")
+                )
+                OutlinedTextField(
+                    value = noteText,
+                    onValueChange = { if (it.length <= 120) noteText = it },
+                    label = { Text("Admin Note") },
+                    singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = ConsoleTextPrimary,
+                        unfocusedTextColor = ConsoleTextPrimary,
+                        focusedLabelColor = NaviEmerald,
+                        unfocusedLabelColor = ConsoleTextSecondary
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val coins = coinsText.toIntOrNull()?.coerceIn(0, 5000) ?: 0
+                    if (coins > 0) onConfirm(coins, noteText.trim())
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = NaviEmerald),
+                modifier = Modifier.testTag("admin_confirm_give_coins_btn")
+            ) {
+                Text("Give Coins")
             }
         },
         dismissButton = {

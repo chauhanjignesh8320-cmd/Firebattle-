@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.ContentCopy
@@ -241,12 +242,12 @@ fun ProfileScreen(
                         )
                         HorizontalDivider(color = OutlineMist, modifier = Modifier.padding(horizontal = 16.dp))
                         ProfileMenuRow(
-                            icon = Icons.Default.QrCode2,
+                            icon = Icons.Default.AccountBalance,
                             iconBg = NaviPurpleSoft,
                             iconTint = NaviPurple,
-                            title = "My CoinPay QR & Link",
-                            subtitle = "Receive Coins instantly",
-                            testTag = "profile_qr_row",
+                            title = "My Bank Account",
+                            subtitle = uiState.bankAccount?.let { "Linked: ${it.summary}" } ?: "Add bank account for rewards",
+                            testTag = "profile_bank_row",
                             onClick = onOpenMyQr
                         )
                         HorizontalDivider(color = OutlineMist, modifier = Modifier.padding(horizontal = 16.dp))

@@ -56,6 +56,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -340,7 +341,7 @@ fun CoinPayAuthenticatedApp(
 
     var showAdminRestrictedDialog by remember { mutableStateOf(false) }
     var prefillInviteCode by remember(currentUserId) { mutableStateOf<String?>(null) }
-    var openQrTab by remember(currentUserId) { mutableStateOf(false) }
+    var payInitialTab by remember(currentUserId) { mutableIntStateOf(0) }
     var autoLaunchScanner by remember(currentUserId) { mutableStateOf(false) }
 
     val navigateTopLevel: (String) -> Unit = { route ->
@@ -361,7 +362,7 @@ fun CoinPayAuthenticatedApp(
 
     LaunchedEffect(pendingPayHandle, uiState.isLoading) {
         if (!uiState.isLoading && !pendingPayHandle.isNullOrBlank()) {
-            openQrTab = false
+            payInitialTab = 0
             onConsumePayHandle()
             navigateTopLevel(ROUTE_PAY)
         }
@@ -411,7 +412,7 @@ fun CoinPayAuthenticatedApp(
                         NavigationRailItem(
                             selected = selected,
                             onClick = {
-                                if (dest.route == ROUTE_PAY) openQrTab = false
+                                if (dest.route == ROUTE_PAY) payInitialTab = 0
                                 navigateTopLevel(dest.route)
                             },
                             icon = {
@@ -451,7 +452,7 @@ fun CoinPayAuthenticatedApp(
                                 NavigationBarItem(
                                     selected = selected,
                                     onClick = {
-                                        if (dest.route == ROUTE_PAY) openQrTab = false
+                                        if (dest.route == ROUTE_PAY) payInitialTab = 0
                                         navigateTopLevel(dest.route)
                                     },
                                     icon = {
@@ -491,17 +492,27 @@ fun CoinPayAuthenticatedApp(
                         HomeScreen(
                             uiState = uiState,
                             onPayFriend = {
-                                openQrTab = false
+                                payInitialTab = 0
                                 autoLaunchScanner = false
                                 navigateTopLevel(ROUTE_PAY)
                             },
                             onScanShopQr = {
-                                openQrTab = false
+                                payInitialTab = 0
                                 autoLaunchScanner = true
                                 navigateTopLevel(ROUTE_PAY)
                             },
+                            onOpenBank = {
+                                payInitialTab = 2
+                                autoLaunchScanner = false
+                                navigateTopLevel(ROUTE_PAY)
+                            },
+                            onOpenRecharge = {
+                                payInitialTab = 1
+                                autoLaunchScanner = false
+                                navigateTopLevel(ROUTE_PAY)
+                            },
                             onOpenMyQr = {
-                                openQrTab = true
+                                payInitialTab = 2
                                 autoLaunchScanner = false
                                 navigateTopLevel(ROUTE_PAY)
                             },
@@ -527,11 +538,12 @@ fun CoinPayAuthenticatedApp(
                     composable(ROUTE_PAY) {
                         PayScreen(
                             uiState = uiState,
-                            initialShowQr = openQrTab,
+                            initialTab = payInitialTab,
                             autoLaunchScanner = autoLaunchScanner,
                             isProcessing = isSendingCoins,
                             lastShopPaymentResult = lastShopPaymentResult,
                             onClearAutoLaunchScanner = { autoLaunchScanner = false },
+                            onSaveBankAccount = viewModel::saveBankAccount,
                             onRecordShopPayment = viewModel::recordShopPayment,
                             onDismissShopPaymentResult = viewModel::clearLastShopPaymentResult
                         )
@@ -544,7 +556,8 @@ fun CoinPayAuthenticatedApp(
                             uiState = uiState,
                             onOpenWallet = { navController.navigate(ROUTE_WALLET) },
                             onOpenMyQr = {
-                                openQrTab = true
+                                payInitialTab = 2
+                                autoLaunchScanner = false
                                 navigateTopLevel(ROUTE_PAY)
                             },
                             onOpenAdmin = openAdminOrNotice,
