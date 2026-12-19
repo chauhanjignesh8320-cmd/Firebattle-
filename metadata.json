@@ -1,6 +1,6 @@
 {
-  "name": "FireBattle",
-  "description": "Arcade fire-arena battle game with virtual FireCoins, daily missions, and an armory upgrade shop.",
+  "name": "CoinPay",
+  "description": "Navi-style virtual Coin transfer and rewards app with instant peer-to-peer Coin payments, QR codes, cashback rewards, referrals, and UPI redemption requests.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

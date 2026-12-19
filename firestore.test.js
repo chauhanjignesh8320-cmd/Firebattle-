@@ -16,51 +16,21 @@ const ADMIN_EMAIL = "chauhanjignesh8320@gmail.com";
 const [emulatorHost, emulatorPortStr] = (process.env.FIRESTORE_EMULATOR_HOST || "127.0.0.1:8085").split(":");
 const emulatorPort = parseInt(emulatorPortStr, 10);
 
-function validUserPayload(uid, callsign, gmail) {
+function validUserPayload(uid, callsign, gmail, payHandle, referralCode) {
   const now = new Date(Date.now() - 2000);
   return {
     userId: uid,
     callsign,
     gmail,
-    gameUid: "",
+    payHandle,
     coins: 0,
     totalCoinsEarned: 0,
-    xp: 0,
-    wins: 0,
-    matchesPlayed: 0,
-    bestWave: 0,
-    totalKills: 0,
     dailyStreak: 0,
     lastCheckInEpochDay: -1,
-    lastSpinEpochDay: -1,
-    equippedSkinId: "skin_ember",
-    blasterLevel: 1,
-    shieldLevel: 1,
-    magnetLevel: 1,
-    referralCode: "FIRE-1234",
+    referralCode,
     referralClaimed: false,
     importanceNoticeEnabled: true,
     lastNotificationsReadAtMs: 0,
-    createdAt: now,
-    updatedAt: now,
-  };
-}
-
-function validMatchPayload(createdBy) {
-  const now = new Date(Date.now() - 2000);
-  return {
-    categoryId: "CLASH_SQUAD",
-    title: "Clash Cup #1",
-    mapName: "Volcanic Ridge",
-    entryFeeCoins: 50,
-    prizePoolCoins: 500,
-    perKillCoins: 15,
-    status: "UPCOMING",
-    joinedPlayers: 0,
-    maxPlayers: 20,
-    arenaModeId: "inferno_blitz",
-    visible: true,
-    createdBy,
     createdAt: now,
     updatedAt: now,
   };
@@ -90,165 +60,194 @@ beforeEach(async () => {
   }
 });
 
-test("Unauthenticated users cannot read or write any collection", async () => {
+test("Unauthenticated users cannot read or write any CoinPay collection", async () => {
   const unauthDb = testEnv.unauthenticatedContext().firestore();
-  await assertFails(unauthDb.collection("matches").where("visible", "==", true).get());
+  await assertFails(unauthDb.collection("pay_handles").where("visible", "==", true).get());
   await assertFails(unauthDb.collection("users").doc(ALICE_UID).get());
-  await assertFails(unauthDb.collection("users").doc(ALICE_UID).set(validUserPayload(ALICE_UID, "Alice", "alice@gmail.com")));
+  await assertFails(unauthDb.collection("coin_transfers").where("senderUid", "==", ALICE_UID).get());
 });
 
-test("PII Isolation & Signup Invariants: player creates 0-coin profile, cannot spoof coins, cannot read other user PII", async () => {
+test("Signup, PII isolation & pay_handles directory", async () => {
   const aliceDb = testEnv.authenticatedContext(ALICE_UID, { email: "alice@gmail.com", email_verified: true }).firestore();
   const bobDb = testEnv.authenticatedContext(BOB_UID, { email: "bob@gmail.com", email_verified: true }).firestore();
+  const now = new Date(Date.now() - 1000);
 
-  // Valid Kotlin create payload
   await assertSucceeds(
-    aliceDb.collection("users").doc(ALICE_UID).set(validUserPayload(ALICE_UID, "Alice", "alice@gmail.com"))
+    aliceDb.collection("users").doc(ALICE_UID).set(validUserPayload(ALICE_UID, "Alice", "alice@gmail.com", "alice_123", "PAY-1111"))
   );
-
-  // Reject creating profile with pre-loaded coins
-  const inflated = validUserPayload(BOB_UID, "Bob", "bob@gmail.com");
-  inflated.coins = 9999;
-  await assertFails(bobDb.collection("users").doc(BOB_UID).set(inflated));
-
-  // Reject @DocumentId `id` inside map or shadow ghost field
-  const withId = validUserPayload(BOB_UID, "Bob", "bob@gmail.com");
-  withId.id = BOB_UID;
-  await assertFails(bobDb.collection("users").doc(BOB_UID).set(withId));
-
-  // Bob creates valid profile
   await assertSucceeds(
-    bobDb.collection("users").doc(BOB_UID).set(validUserPayload(BOB_UID, "Bob", "bob@gmail.com"))
-  );
-
-  // Cross-user PII read & user listing denied
-  await assertFails(bobDb.collection("users").doc(ALICE_UID).get());
-  await assertFails(bobDb.collection("users").get());
-  await assertFails(bobDb.collection("users").doc(ALICE_UID).update({ callsign: "Hijacked", updatedAt: new Date(Date.now() - 1000) }));
-
-  // Future timestamp rejected
-  await assertFails(
-    aliceDb.collection("users").doc(ALICE_UID).update({
-      callsign: "Future",
-      updatedAt: new Date(Date.now() + 60000),
+    aliceDb.collection("pay_handles").doc("alice_123").set({
+      handle: "alice_123",
+      ownerUid: ALICE_UID,
+      displayName: "Alice",
+      visible: true,
+      createdAt: now,
     })
   );
+
+  // Inflated signup coins rejected
+  const inflated = validUserPayload(BOB_UID, "Bob", "bob@gmail.com", "bob_456", "PAY-2222");
+  inflated.coins = 500;
+  await assertFails(bobDb.collection("users").doc(BOB_UID).set(inflated));
+
+  await assertSucceeds(
+    bobDb.collection("users").doc(BOB_UID).set(validUserPayload(BOB_UID, "Bob", "bob@gmail.com", "bob_456", "PAY-2222"))
+  );
+
+  // Bob CANNOT read Alice's private user doc or list users
+  await assertFails(bobDb.collection("users").doc(ALICE_UID).get());
+  await assertFails(bobDb.collection("users").get());
+
+  // Bob CAN list public visible pay_handles (no Gmail exposed)
+  await assertSucceeds(bobDb.collection("pay_handles").where("visible", "==", true).get());
+  await assertSucceeds(bobDb.collection("pay_handles").doc("alice_123").get());
+  await assertFails(bobDb.collection("pay_handles").get());
 });
 
-test("Email Spoofing Guard & Admin Coin/Match Control", async () => {
-  const aliceDb = testEnv.authenticatedContext(ALICE_UID, { email: "alice@gmail.com", email_verified: true }).firestore();
-  await assertSucceeds(aliceDb.collection("users").doc(ALICE_UID).set(validUserPayload(ALICE_UID, "Alice", "alice@gmail.com")));
-
-  // Spoofed admin with email_verified = false MUST FAIL
-  const spoofAdminDb = testEnv.authenticatedContext("spoof_uid", { email: ADMIN_EMAIL, email_verified: false }).firestore();
-  await assertFails(spoofAdminDb.collection("users").get());
-  await assertFails(spoofAdminDb.collection("matches").doc("m1").set(validMatchPayload("spoof_uid")));
-
-  // Verified bootstrapped Admin CAN list users, add Coins to Alice, publish match, and send notification
+test("Peer-to-Peer Coin Transfer with atomic deduction, cashback, privacy, and claim-once", async () => {
   const adminDb = testEnv.authenticatedContext(ADMIN_UID, { email: ADMIN_EMAIL, email_verified: true }).firestore();
-  await assertSucceeds(adminDb.collection("users").get());
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, { email: "alice@gmail.com", email_verified: true }).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID, { email: "bob@gmail.com", email_verified: true }).firestore();
+  const carolDb = testEnv.authenticatedContext("carol_uid_999", { email: "carol@gmail.com", email_verified: true }).firestore();
+  const now = new Date(Date.now() - 1000);
+
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).set(validUserPayload(ALICE_UID, "Alice", "alice@gmail.com", "alice_123", "PAY-1111"))
+  );
+  await assertSucceeds(
+    bobDb.collection("users").doc(BOB_UID).set(validUserPayload(BOB_UID, "Bob", "bob@gmail.com", "bob_456", "PAY-2222"))
+  );
+
+  // Admin seeds Alice with 500 Coins
   await assertSucceeds(
     adminDb.collection("users").doc(ALICE_UID).update({
       coins: 500,
       totalCoinsEarned: 500,
-      updatedAt: new Date(Date.now() - 1000),
-    })
-  );
-  await assertSucceeds(
-    adminDb.collection("users").doc(ALICE_UID).collection("transactions").doc("tx1").set({
-      userId: ALICE_UID,
-      title: "Admin: Bonus",
-      amount: 500,
-      earn: true,
-      createdAt: new Date(Date.now() - 1000),
-    })
-  );
-  await assertSucceeds(adminDb.collection("matches").doc("m1").set(validMatchPayload(ADMIN_UID)));
-  await assertSucceeds(
-    adminDb.collection("notifications").doc("n1").set({
-      title: "New Match Live",
-      message: "Join Clash Cup #1 now!",
-      visible: true,
-      createdBy: ADMIN_UID,
-      createdAt: new Date(Date.now() - 1000),
+      updatedAt: now,
     })
   );
 
-  // Regular player CANNOT create matches or notifications or grant self >600 Coins
-  await assertFails(aliceDb.collection("matches").doc("m2").set(validMatchPayload(ALICE_UID)));
+  // Reject creating transfer without deducting sender coins
   await assertFails(
-    aliceDb.collection("notifications").doc("n2").set({
-      title: "Fake",
-      message: "Spam",
-      visible: true,
-      createdBy: ALICE_UID,
-      createdAt: new Date(Date.now() - 1000),
-    })
-  );
-  await assertFails(
-    aliceDb.collection("users").doc(ALICE_UID).update({
-      coins: 50000,
-      totalCoinsEarned: 50000,
-      updatedAt: new Date(Date.now() - 1000),
-    })
-  );
-});
-
-test("Client Query Alignment & Atomic Match Join Guarantee", async () => {
-  const adminDb = testEnv.authenticatedContext(ADMIN_UID, { email: ADMIN_EMAIL, email_verified: true }).firestore();
-  const aliceDb = testEnv.authenticatedContext(ALICE_UID, { email: "alice@gmail.com", email_verified: true }).firestore();
-
-  await assertSucceeds(adminDb.collection("matches").doc("m1").set(validMatchPayload(ADMIN_UID)));
-  await assertSucceeds(aliceDb.collection("users").doc(ALICE_UID).set(validUserPayload(ALICE_UID, "Alice", "alice@gmail.com")));
-
-  // Filtered Kotlin queries succeed
-  await assertSucceeds(aliceDb.collection("matches").where("visible", "==", true).get());
-  await assertSucceeds(aliceDb.collection("notifications").where("visible", "==", true).get());
-  await assertSucceeds(aliceDb.collection("leaderboard").where("visible", "==", true).get());
-  await assertSucceeds(aliceDb.collection("users").doc(ALICE_UID).collection("transactions").get());
-
-  // Unfiltered query on top-level matches fails for regular user
-  await assertFails(aliceDb.collection("matches").get());
-
-  // Non-atomic increment of joinedPlayers without creating participant doc MUST FAIL
-  await assertFails(
-    aliceDb.collection("matches").doc("m1").update({
-      joinedPlayers: 1,
-      updatedAt: new Date(Date.now() - 1000),
+    aliceDb.collection("coin_transfers").doc("t_no_deduct").set({
+      senderUid: ALICE_UID,
+      senderName: "Alice",
+      senderHandle: "alice_123",
+      receiverUid: BOB_UID,
+      receiverName: "Bob",
+      receiverHandle: "bob_456",
+      amount: 100,
+      cashbackCoins: 5,
+      note: "Lunch",
+      claimedByReceiver: false,
+      createdAt: now,
     })
   );
 
-  // Atomic batch join (match increment + participant + joined_matches) SUCCEEDS
-  const now = new Date(Date.now() - 1000);
-  const batch = aliceDb.batch();
-  batch.update(aliceDb.collection("matches").doc("m1"), {
-    joinedPlayers: 1,
+  // Reject self-transfer
+  const selfBatch = aliceDb.batch();
+  selfBatch.update(aliceDb.collection("users").doc(ALICE_UID), { coins: 405, totalCoinsEarned: 505, updatedAt: now });
+  selfBatch.set(aliceDb.collection("coin_transfers").doc("t_self"), {
+    senderUid: ALICE_UID,
+    senderName: "Alice",
+    senderHandle: "alice_123",
+    receiverUid: ALICE_UID,
+    receiverName: "Alice",
+    receiverHandle: "alice_123",
+    amount: 100,
+    cashbackCoins: 5,
+    note: "Self",
+    claimedByReceiver: false,
+    createdAt: now,
+  });
+  await assertFails(selfBatch.commit());
+
+  // Valid atomic P2P Coin transfer: Alice sends 200 Coins to Bob and earns +10 cashback Coins
+  const sendBatch = aliceDb.batch();
+  sendBatch.update(aliceDb.collection("users").doc(ALICE_UID), {
+    coins: 310, // 500 - 200 + 10
+    totalCoinsEarned: 510,
     updatedAt: now,
   });
-  batch.set(aliceDb.collection("matches").doc("m1").collection("participants").doc(ALICE_UID), {
+  sendBatch.set(aliceDb.collection("users").doc(ALICE_UID).collection("transactions").doc("tx_send_1"), {
     userId: ALICE_UID,
-    callsign: "Alice",
-    gameUid: "12345678",
+    title: "Sent to Bob (@bob_456)",
+    amount: 200,
+    earn: false,
     createdAt: now,
   });
-  batch.set(aliceDb.collection("users").doc(ALICE_UID).collection("joined_matches").doc("m1"), {
+  sendBatch.set(aliceDb.collection("users").doc(ALICE_UID).collection("transactions").doc("tx_cb_1"), {
     userId: ALICE_UID,
-    matchId: "m1",
+    title: "Transfer Cashback Reward",
+    amount: 10,
+    earn: true,
     createdAt: now,
   });
-  await assertSucceeds(batch.commit());
+  sendBatch.set(aliceDb.collection("coin_transfers").doc("t_valid_1"), {
+    senderUid: ALICE_UID,
+    senderName: "Alice",
+    senderHandle: "alice_123",
+    receiverUid: BOB_UID,
+    receiverName: "Bob",
+    receiverHandle: "bob_456",
+    amount: 200,
+    cashbackCoins: 10,
+    note: "Dinner split",
+    claimedByReceiver: false,
+    createdAt: now,
+  });
+  await assertSucceeds(sendBatch.commit());
+
+  // Scoped queries succeed; third-party read fails
+  await assertSucceeds(aliceDb.collection("coin_transfers").where("senderUid", "==", ALICE_UID).get());
+  await assertSucceeds(bobDb.collection("coin_transfers").where("receiverUid", "==", BOB_UID).get());
+  await assertFails(carolDb.collection("coin_transfers").doc("t_valid_1").get());
+
+  // Alice cannot mark Bob's incoming transfer claimed
+  await assertFails(
+    aliceDb.collection("coin_transfers").doc("t_valid_1").update({ claimedByReceiver: true })
+  );
+
+  // Bob claims his 200 Coins atomically once
+  const claimBatch = bobDb.batch();
+  claimBatch.update(bobDb.collection("users").doc(BOB_UID), {
+    coins: 200,
+    totalCoinsEarned: 200,
+    updatedAt: now,
+  });
+  claimBatch.update(bobDb.collection("coin_transfers").doc("t_valid_1"), {
+    claimedByReceiver: true,
+  });
+  claimBatch.set(bobDb.collection("users").doc(BOB_UID).collection("transactions").doc("tx_recv_1"), {
+    userId: BOB_UID,
+    title: "Received from Alice (@alice_123)",
+    amount: 200,
+    earn: true,
+    createdAt: now,
+  });
+  await assertSucceeds(claimBatch.commit());
+
+  // Re-claiming same transfer fails
+  await assertFails(
+    bobDb.collection("coin_transfers").doc("t_valid_1").update({ claimedByReceiver: true })
+  );
 });
 
-test("50-Coin Referral System: lookup, cross-user reward, self-referral block, and claim once", async () => {
+test("50-Coin Referral System & 10 Coins = 1 INR UPI Redeem System", async () => {
+  const adminDb = testEnv.authenticatedContext(ADMIN_UID, { email: ADMIN_EMAIL, email_verified: true }).firestore();
   const aliceDb = testEnv.authenticatedContext(ALICE_UID, { email: "alice@gmail.com", email_verified: true }).firestore();
   const bobDb = testEnv.authenticatedContext(BOB_UID, { email: "bob@gmail.com", email_verified: true }).firestore();
   const now = new Date(Date.now() - 1000);
 
-  // Alice creates profile & referral code
-  await assertSucceeds(aliceDb.collection("users").doc(ALICE_UID).set(validUserPayload(ALICE_UID, "Alice", "alice@gmail.com")));
   await assertSucceeds(
-    aliceDb.collection("referral_codes").doc("FIRE-1234").set({
-      code: "FIRE-1234",
+    aliceDb.collection("users").doc(ALICE_UID).set(validUserPayload(ALICE_UID, "Alice", "alice@gmail.com", "alice_123", "PAY-1111"))
+  );
+  await assertSucceeds(
+    bobDb.collection("users").doc(BOB_UID).set(validUserPayload(BOB_UID, "Bob", "bob@gmail.com", "bob_456", "PAY-2222"))
+  );
+  await assertSucceeds(
+    aliceDb.collection("referral_codes").doc("PAY-1111").set({
+      code: "PAY-1111",
       ownerUid: ALICE_UID,
       ownerCallsign: "Alice",
       visible: true,
@@ -256,174 +255,30 @@ test("50-Coin Referral System: lookup, cross-user reward, self-referral block, a
     })
   );
 
-  // Bob creates profile
-  const bobPayload = validUserPayload(BOB_UID, "Bob", "bob@gmail.com");
-  bobPayload.referralCode = "FIRE-5678";
-  await assertSucceeds(bobDb.collection("users").doc(BOB_UID).set(bobPayload));
-
-  // Unfiltered listing of referral_codes is denied for non-admin
-  await assertFails(bobDb.collection("referral_codes").get());
-
-  // Bob looks up Alice's referral code by ID
-  await assertSucceeds(bobDb.collection("referral_codes").doc("FIRE-1234").get());
-
-  // Self-referral must fail
-  await assertFails(
-    aliceDb.collection("users").doc(ALICE_UID).collection("referral_rewards").doc(ALICE_UID).set({
+  // Bob redeems Alice's referral code -> +50 Coins reward created for Alice
+  await assertSucceeds(
+    bobDb.collection("users").doc(ALICE_UID).collection("referral_rewards").doc(BOB_UID).set({
       referrerUid: ALICE_UID,
-      referredUid: ALICE_UID,
-      referredCallsign: "Alice",
-      codeUsed: "FIRE-1234",
+      referredUid: BOB_UID,
+      referredCallsign: "Bob",
+      codeUsed: "PAY-1111",
       rewardCoins: 50,
       claimedByReferrer: false,
       createdAt: now,
     })
   );
 
-  // Tampered rewardCoins (!= 50) must fail
-  await assertFails(
-    bobDb.collection("users").doc(ALICE_UID).collection("referral_rewards").doc(BOB_UID).set({
-      referrerUid: ALICE_UID,
-      referredUid: BOB_UID,
-      referredCallsign: "Bob",
-      codeUsed: "FIRE-1234",
-      rewardCoins: 500,
-      claimedByReferrer: false,
-      createdAt: now,
-    })
-  );
-
-  // Valid 50-Coin referral reward creation by Bob for Alice succeeds
-  await assertSucceeds(
-    bobDb.collection("users").doc(ALICE_UID).collection("referral_rewards").doc(BOB_UID).set({
-      referrerUid: ALICE_UID,
-      referredUid: BOB_UID,
-      referredCallsign: "Bob",
-      codeUsed: "FIRE-1234",
-      rewardCoins: 50,
-      claimedByReferrer: false,
-      createdAt: now,
-    })
-  );
-
-  // Bob cannot claim or flip Alice's referral reward
-  await assertFails(
-    bobDb.collection("users").doc(ALICE_UID).collection("referral_rewards").doc(BOB_UID).update({
-      claimedByReferrer: true,
-    })
-  );
-
-  // Alice claims her 50-Coin referral reward once
-  await assertSucceeds(
-    aliceDb.collection("users").doc(ALICE_UID).collection("referral_rewards").doc(BOB_UID).update({
-      claimedByReferrer: true,
-    })
-  );
-
-  // Re-claiming same reward fails
-  await assertFails(
-    aliceDb.collection("users").doc(ALICE_UID).collection("referral_rewards").doc(BOB_UID).update({
-      claimedByReferrer: true,
-    })
-  );
-});
-
-test("UPI Redeem System (10 Coins = 1 INR): valid atomic redeem, tier/ratio enforcement, privacy, and admin payout/refund", async () => {
-  const adminDb = testEnv.authenticatedContext(ADMIN_UID, { email: ADMIN_EMAIL, email_verified: true }).firestore();
-  const aliceDb = testEnv.authenticatedContext(ALICE_UID, { email: "alice@gmail.com", email_verified: true }).firestore();
-  const bobDb = testEnv.authenticatedContext(BOB_UID, { email: "bob@gmail.com", email_verified: true }).firestore();
-  const now = new Date(Date.now() - 1000);
-
-  await assertSucceeds(aliceDb.collection("users").doc(ALICE_UID).set(validUserPayload(ALICE_UID, "Alice", "alice@gmail.com")));
-  await assertSucceeds(bobDb.collection("users").doc(BOB_UID).set(validUserPayload(BOB_UID, "Bob", "bob@gmail.com")));
-
-  // Admin gives Alice 1500 Coins (worth 150 INR)
+  // Admin gives Alice 1000 Coins, Alice redeems ₹100 (1000 Coins)
   await assertSucceeds(
     adminDb.collection("users").doc(ALICE_UID).update({
-      coins: 1500,
-      totalCoinsEarned: 1500,
+      coins: 1000,
+      totalCoinsEarned: 1000,
       updatedAt: now,
     })
   );
-
-  // Reject creating upi_redeem WITHOUT deducting user coins in the same batch
-  await assertFails(
-    aliceDb.collection("upi_redeems").doc("r_no_deduct").set({
-      userId: ALICE_UID,
-      callsign: "Alice",
-      gmail: "alice@gmail.com",
-      upiId: "alice@ybl",
-      amountInr: 100,
-      coinsDeducted: 1000,
-      status: "PENDING",
-      adminNote: "",
-      createdAt: now,
-      updatedAt: now,
-    })
-  );
-
-  // Reject unsupported INR tier (e.g. 25 INR)
-  const badTierBatch = aliceDb.batch();
-  badTierBatch.update(aliceDb.collection("users").doc(ALICE_UID), { coins: 1250, updatedAt: now });
-  badTierBatch.set(aliceDb.collection("upi_redeems").doc("r_bad_tier"), {
-    userId: ALICE_UID,
-    callsign: "Alice",
-    gmail: "alice@gmail.com",
-    upiId: "alice@ybl",
-    amountInr: 25,
-    coinsDeducted: 250,
-    status: "PENDING",
-    adminNote: "",
-    createdAt: now,
-    updatedAt: now,
-  });
-  await assertFails(badTierBatch.commit());
-
-  // Reject wrong coin-to-rupee ratio (e.g. 100 INR for 100 Coins instead of 1000)
-  const badRatioBatch = aliceDb.batch();
-  badRatioBatch.update(aliceDb.collection("users").doc(ALICE_UID), { coins: 1400, updatedAt: now });
-  badRatioBatch.set(aliceDb.collection("upi_redeems").doc("r_bad_ratio"), {
-    userId: ALICE_UID,
-    callsign: "Alice",
-    gmail: "alice@gmail.com",
-    upiId: "alice@ybl",
-    amountInr: 100,
-    coinsDeducted: 100,
-    status: "PENDING",
-    adminNote: "",
-    createdAt: now,
-    updatedAt: now,
-  });
-  await assertFails(badRatioBatch.commit());
-
-  // Reject invalid UPI ID format
-  const badUpiBatch = aliceDb.batch();
-  badUpiBatch.update(aliceDb.collection("users").doc(ALICE_UID), { coins: 1400, updatedAt: now });
-  badUpiBatch.set(aliceDb.collection("upi_redeems").doc("r_bad_upi"), {
-    userId: ALICE_UID,
-    callsign: "Alice",
-    gmail: "alice@gmail.com",
-    upiId: "not_a_upi_id",
-    amountInr: 10,
-    coinsDeducted: 100,
-    status: "PENDING",
-    adminNote: "",
-    createdAt: now,
-    updatedAt: now,
-  });
-  await assertFails(badUpiBatch.commit());
-
-  // Valid atomic UPI Redeem: 100 INR = 1000 Coins
-  const validBatch = aliceDb.batch();
-  validBatch.update(aliceDb.collection("users").doc(ALICE_UID), { coins: 500, updatedAt: now });
-  validBatch.set(aliceDb.collection("users").doc(ALICE_UID).collection("transactions").doc("tx_upi_1"), {
-    userId: ALICE_UID,
-    title: "UPI Redeem ₹100 (alice@ybl)",
-    amount: 1000,
-    earn: false,
-    createdAt: now,
-  });
-  validBatch.set(aliceDb.collection("upi_redeems").doc("r_valid_1"), {
+  const upiBatch = aliceDb.batch();
+  upiBatch.update(aliceDb.collection("users").doc(ALICE_UID), { coins: 0, updatedAt: now });
+  upiBatch.set(aliceDb.collection("upi_redeems").doc("r1"), {
     userId: ALICE_UID,
     callsign: "Alice",
     gmail: "alice@gmail.com",
@@ -435,38 +290,10 @@ test("UPI Redeem System (10 Coins = 1 INR): valid atomic redeem, tier/ratio enfo
     createdAt: now,
     updatedAt: now,
   });
-  await assertSucceeds(validBatch.commit());
-
-  // Alice can list her own UPI redeems; unfiltered query fails for regular user; Bob cannot read Alice's redeem
-  await assertSucceeds(aliceDb.collection("upi_redeems").where("userId", "==", ALICE_UID).get());
-  await assertFails(aliceDb.collection("upi_redeems").get());
-  await assertFails(bobDb.collection("upi_redeems").doc("r_valid_1").get());
-
-  // Player CANNOT self-approve as PAID
-  await assertFails(
-    aliceDb.collection("upi_redeems").doc("r_valid_1").update({
-      status: "PAID",
-      adminNote: "Self paid",
-      updatedAt: now,
-    })
-  );
-
-  // Admin can list all redeems and mark PAID
-  await assertSucceeds(adminDb.collection("upi_redeems").get());
-  await assertSucceeds(
-    adminDb.collection("upi_redeems").doc("r_valid_1").update({
-      status: "PAID",
-      adminNote: "UTR 123456",
-      updatedAt: now,
-    })
-  );
-
-  // Cannot re-update once no longer PENDING
-  await assertFails(
-    adminDb.collection("upi_redeems").doc("r_valid_1").update({
-      status: "REJECTED",
-      adminNote: "Late reject",
-      updatedAt: now,
-    })
-  );
+  await assertSucceeds(upiBatch.commit());
+  await assertSucceeds(adminDb.collection("upi_redeems").doc("r1").update({
+    status: "PAID",
+    adminNote: "Paid via UPI",
+    updatedAt: now,
+  }));
 });

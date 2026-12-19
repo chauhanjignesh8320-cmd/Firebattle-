@@ -25,20 +25,18 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.outlined.CardGiftcard
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -58,7 +56,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -79,33 +76,29 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import androidx.navigation.navArgument
 import com.example.data.ADMIN_EMAIL
-import com.example.data.CloudFireBattleRepository
+import com.example.data.CoinPayRepository
 import com.example.data.signOutFromFirebase
-import com.example.game.ArenaScreen
-import com.example.model.ArenaMode
-import com.example.ui.FireBattleViewModel
+import com.example.ui.CoinPayViewModel
 import com.example.ui.screens.AdminPanelScreen
-import com.example.ui.screens.BattleHubScreen
 import com.example.ui.screens.HistoryScreen
+import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LoginScreen
-import com.example.ui.screens.MatchesLobbyScreen
+import com.example.ui.screens.PayScreen
 import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.ReferScreen
 import com.example.ui.screens.WalletScreen
-import com.example.ui.theme.FireBattleTheme
-import com.example.ui.theme.FireCoinGold
-import com.example.ui.theme.FlameOrange
-import com.example.ui.theme.ObsidianBg
-import com.example.ui.theme.ObsidianCard
-import com.example.ui.theme.TextPrimary
-import com.example.ui.theme.TextSecondary
+import com.example.ui.theme.CanvasBg
+import com.example.ui.theme.CoinPayTheme
+import com.example.ui.theme.InkPrimary
+import com.example.ui.theme.InkSecondary
+import com.example.ui.theme.NaviPurple
+import com.example.ui.theme.NaviPurpleSoft
+import com.example.ui.theme.SurfaceWhite
 import com.google.firebase.Firebase
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
@@ -117,15 +110,12 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 
 const val ROUTE_HOME = "home"
-const val ROUTE_WALLET = "wallet"
-const val ROUTE_REFER = "refer"
+const val ROUTE_REWARDS = "rewards"
+const val ROUTE_PAY = "pay"
 const val ROUTE_HISTORY = "history"
 const val ROUTE_PROFILE = "profile"
+const val ROUTE_WALLET = "wallet"
 const val ROUTE_ADMIN = "admin"
-const val ROUTE_MATCHES = "matches?status={status}&category={category}"
-
-private val NavBarBg = Color(0xFF141726)
-private val NavIndicatorPill = Color(0xFF6B341E)
 
 private data class NavDestination(
     val route: String,
@@ -144,18 +134,18 @@ private val TopLevelDestinations = listOf(
         testTag = "nav_home_tab"
     ),
     NavDestination(
-        route = ROUTE_WALLET,
-        labelRes = R.string.nav_wallet,
-        selectedIcon = Icons.Filled.AccountBalanceWallet,
-        unselectedIcon = Icons.Outlined.AccountBalanceWallet,
-        testTag = "nav_wallet_tab"
-    ),
-    NavDestination(
-        route = ROUTE_REFER,
-        labelRes = R.string.nav_refer,
+        route = ROUTE_REWARDS,
+        labelRes = R.string.nav_rewards,
         selectedIcon = Icons.Filled.CardGiftcard,
         unselectedIcon = Icons.Outlined.CardGiftcard,
-        testTag = "nav_refer_tab"
+        testTag = "nav_rewards_tab"
+    ),
+    NavDestination(
+        route = ROUTE_PAY,
+        labelRes = R.string.nav_scan,
+        selectedIcon = Icons.Filled.QrCodeScanner,
+        unselectedIcon = Icons.Outlined.QrCodeScanner,
+        testTag = "nav_pay_tab"
     ),
     NavDestination(
         route = ROUTE_HISTORY,
@@ -183,19 +173,25 @@ internal fun FirebaseAuth.authStateFlow(): Flow<FirebaseUser?> = callbackFlow {
 
 class MainActivity : ComponentActivity() {
     private val deepLinkInviteCode = mutableStateOf<String?>(null)
+    private val deepLinkPayHandle = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        deepLinkInviteCode.value = extractInviteCodeFromIntent(intent)
+        parseDeepLink(intent)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+            navigationBarStyle = SystemBarStyle.light(
+                android.graphics.Color.WHITE,
+                android.graphics.Color.WHITE
+            )
         )
         setContent {
-            FireBattleTheme {
-                FireBattleAppNavigation(
+            CoinPayTheme {
+                CoinPayAppNavigation(
                     pendingInviteCode = deepLinkInviteCode.value,
-                    onConsumeInviteCode = { deepLinkInviteCode.value = null }
+                    pendingPayHandle = deepLinkPayHandle.value,
+                    onConsumeInviteCode = { deepLinkInviteCode.value = null },
+                    onConsumePayHandle = { deepLinkPayHandle.value = null }
                 )
             }
         }
@@ -204,19 +200,26 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        extractInviteCodeFromIntent(intent)?.let { code ->
-            deepLinkInviteCode.value = code
-        }
+        parseDeepLink(intent)
     }
 
-    private fun extractInviteCodeFromIntent(intent: Intent?): String? =
-        intent?.data?.getQueryParameter("code")?.trim()?.uppercase()?.takeIf { it.isNotBlank() }
+    private fun parseDeepLink(intent: Intent?) {
+        val data = intent?.data ?: return
+        data.getQueryParameter("code")?.trim()?.uppercase()?.takeIf { it.isNotBlank() }?.let { code ->
+            deepLinkInviteCode.value = code
+        }
+        data.getQueryParameter("to")?.trim()?.lowercase()?.takeIf { it.isNotBlank() }?.let { handle ->
+            deepLinkPayHandle.value = handle
+        }
+    }
 }
 
 @Composable
-fun FireBattleAppNavigation(
+fun CoinPayAppNavigation(
     pendingInviteCode: String? = null,
-    onConsumeInviteCode: () -> Unit = {}
+    pendingPayHandle: String? = null,
+    onConsumeInviteCode: () -> Unit = {},
+    onConsumePayHandle: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val auth = remember(context) {
@@ -239,15 +242,15 @@ fun FireBattleAppNavigation(
     val user = currentUser
 
     if (user == null) {
-        LoginScreen(
-            onAuthSuccess = { /* AuthStateListener drives transition automatically */ }
-        )
+        LoginScreen(onAuthSuccess = { /* AuthStateListener drives transition automatically */ })
     } else {
         key(user.uid) {
-            FireBattleAuthenticatedApp(
+            CoinPayAuthenticatedApp(
                 currentUserId = user.uid,
                 pendingInviteCode = pendingInviteCode,
-                onConsumeInviteCode = onConsumeInviteCode
+                pendingPayHandle = pendingPayHandle,
+                onConsumeInviteCode = onConsumeInviteCode,
+                onConsumePayHandle = onConsumePayHandle
             )
         }
     }
@@ -258,7 +261,7 @@ private fun FirebaseConfigMissingScreen() {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(ObsidianBg)
+            .background(CanvasBg)
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(24.dp),
         contentAlignment = Alignment.Center
@@ -267,7 +270,7 @@ private fun FirebaseConfigMissingScreen() {
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = 440.dp)
-                .background(ObsidianCard, RoundedCornerShape(20.dp))
+                .background(SurfaceWhite, RoundedCornerShape(22.dp))
                 .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -275,20 +278,20 @@ private fun FirebaseConfigMissingScreen() {
             Icon(
                 imageVector = Icons.Default.CloudOff,
                 contentDescription = null,
-                tint = FlameOrange,
+                tint = NaviPurple,
                 modifier = Modifier.size(48.dp)
             )
             Text(
                 text = "Firebase Config Missing",
                 style = MaterialTheme.typography.titleLarge,
-                color = TextPrimary,
+                color = InkPrimary,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center
             )
             Text(
-                text = "This APK was compiled without app/google-services.json, so Cloud Sync & Google Sign-In are unavailable.\n\nInclude app/google-services.json in your build or generate the APK directly from AI Studio.",
+                text = "This APK was compiled without app/google-services.json, so Cloud Sync & Google Sign-In are unavailable.",
                 style = MaterialTheme.typography.bodyMedium,
-                color = TextSecondary,
+                color = InkSecondary,
                 textAlign = TextAlign.Center
             )
             Spacer(modifier = Modifier.height(4.dp))
@@ -297,16 +300,18 @@ private fun FirebaseConfigMissingScreen() {
 }
 
 @Composable
-fun FireBattleAuthenticatedApp(
+fun CoinPayAuthenticatedApp(
     currentUserId: String,
     pendingInviteCode: String? = null,
-    onConsumeInviteCode: () -> Unit = {}
+    pendingPayHandle: String? = null,
+    onConsumeInviteCode: () -> Unit = {},
+    onConsumePayHandle: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
 
-    val viewModel: FireBattleViewModel = viewModel(
+    val viewModel: CoinPayViewModel = viewModel(
         key = currentUserId,
         factory = viewModelFactory {
             initializer {
@@ -315,33 +320,48 @@ fun FireBattleAuthenticatedApp(
                 }
                 val databaseId = app.getString(R.string.firestore_database_id)
                 val db = FirebaseFirestore.getInstance(databaseId)
-                FireBattleViewModel(CloudFireBattleRepository(db), currentUserId)
+                CoinPayViewModel(CoinPayRepository(db), currentUserId)
             }
         }
     )
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val matchSummary by viewModel.activeMatchResult.collectAsStateWithLifecycle()
+    val isSendingCoins by viewModel.isSendingCoins.collectAsStateWithLifecycle()
+    val lastTransferSuccess by viewModel.lastTransferSuccess.collectAsStateWithLifecycle()
+
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
-    val isFullScreen = currentRoute?.startsWith("arena/") == true ||
-        currentRoute == ROUTE_ADMIN ||
-        currentRoute?.startsWith("matches") == true
-    var arenaRunId by remember { mutableIntStateOf(0) }
+    val isFullScreen = currentRoute == ROUTE_ADMIN || currentRoute == ROUTE_WALLET
+
     var showAdminRestrictedDialog by remember { mutableStateOf(false) }
     var prefillInviteCode by remember(currentUserId) { mutableStateOf<String?>(null) }
+    var prefillRecipientHandle by remember(currentUserId) { mutableStateOf<String?>(null) }
+    var openQrTab by remember(currentUserId) { mutableStateOf(false) }
+
+    val navigateTopLevel: (String) -> Unit = { route ->
+        navController.navigate(route) {
+            popUpTo(ROUTE_HOME) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
 
     LaunchedEffect(pendingInviteCode, uiState.isLoading) {
         if (!uiState.isLoading && !pendingInviteCode.isNullOrBlank()) {
             prefillInviteCode = pendingInviteCode
             onConsumeInviteCode()
-            navController.navigate(ROUTE_REFER) {
-                popUpTo(ROUTE_HOME) { saveState = true }
-                launchSingleTop = true
-                restoreState = true
-            }
+            navigateTopLevel(ROUTE_REWARDS)
+        }
+    }
+
+    LaunchedEffect(pendingPayHandle, uiState.isLoading) {
+        if (!uiState.isLoading && !pendingPayHandle.isNullOrBlank()) {
+            prefillRecipientHandle = pendingPayHandle
+            openQrTab = false
+            onConsumePayHandle()
+            navigateTopLevel(ROUTE_PAY)
         }
     }
 
@@ -355,15 +375,15 @@ fun FireBattleAuthenticatedApp(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0xFF111422)),
+                .background(CanvasBg),
             contentAlignment = Alignment.Center
         ) {
-            CircularProgressIndicator(color = FlameOrange)
+            CircularProgressIndicator(color = NaviPurple)
         }
         return
     }
 
-    val openAdminOrShowNotice = {
+    val openAdminOrNotice = {
         if (uiState.isAdmin) {
             navController.navigate(ROUTE_ADMIN)
         } else {
@@ -374,35 +394,37 @@ fun FireBattleAuthenticatedApp(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF111422))
+            .background(CanvasBg)
     ) {
         val useNavRail = maxWidth >= 600.dp && !isFullScreen
 
         Row(modifier = Modifier.fillMaxSize()) {
             if (useNavRail) {
                 NavigationRail(
-                    containerColor = NavBarBg,
-                    contentColor = TextPrimary
+                    containerColor = SurfaceWhite,
+                    contentColor = InkPrimary
                 ) {
                     TopLevelDestinations.forEach { dest ->
                         val selected = currentRoute == dest.route
                         NavigationRailItem(
                             selected = selected,
                             onClick = {
-                                navController.navigate(dest.route) {
-                                    popUpTo(ROUTE_HOME) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
+                                if (dest.route == ROUTE_PAY) openQrTab = false
+                                navigateTopLevel(dest.route)
                             },
-                            icon = { NavTabIcon(dest = dest, selected = selected, badgeCount = 0) },
+                            icon = {
+                                Icon(
+                                    imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                    contentDescription = stringResource(dest.labelRes)
+                                )
+                            },
                             label = { Text(stringResource(dest.labelRes)) },
                             colors = NavigationRailItemDefaults.colors(
-                                selectedIconColor = Color.White,
-                                selectedTextColor = Color(0xFFFF7A2F),
-                                indicatorColor = NavIndicatorPill,
-                                unselectedIconColor = TextSecondary,
-                                unselectedTextColor = TextSecondary
+                                selectedIconColor = NaviPurple,
+                                selectedTextColor = NaviPurple,
+                                indicatorColor = NaviPurpleSoft,
+                                unselectedIconColor = InkSecondary,
+                                unselectedTextColor = InkSecondary
                             ),
                             modifier = Modifier.testTag(dest.testTag)
                         )
@@ -412,13 +434,14 @@ fun FireBattleAuthenticatedApp(
 
             Scaffold(
                 modifier = Modifier.fillMaxSize(),
-                containerColor = Color(0xFF111422),
-                contentWindowInsets = if (currentRoute?.startsWith("arena/") == true) WindowInsets(0, 0, 0, 0) else WindowInsets.safeDrawing,
+                containerColor = CanvasBg,
+                contentWindowInsets = WindowInsets.safeDrawing,
                 snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
                 bottomBar = {
                     if (!useNavRail && !isFullScreen) {
                         NavigationBar(
-                            containerColor = NavBarBg,
+                            containerColor = SurfaceWhite,
+                            tonalElevation = 4.dp,
                             windowInsets = WindowInsets.navigationBars
                         ) {
                             TopLevelDestinations.forEach { dest ->
@@ -426,13 +449,15 @@ fun FireBattleAuthenticatedApp(
                                 NavigationBarItem(
                                     selected = selected,
                                     onClick = {
-                                        navController.navigate(dest.route) {
-                                            popUpTo(ROUTE_HOME) { saveState = true }
-                                            launchSingleTop = true
-                                            restoreState = true
-                                        }
+                                        if (dest.route == ROUTE_PAY) openQrTab = false
+                                        navigateTopLevel(dest.route)
                                     },
-                                    icon = { NavTabIcon(dest = dest, selected = selected, badgeCount = 0) },
+                                    icon = {
+                                        Icon(
+                                            imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                            contentDescription = stringResource(dest.labelRes)
+                                        )
+                                    },
                                     label = {
                                         Text(
                                             text = stringResource(dest.labelRes),
@@ -440,11 +465,11 @@ fun FireBattleAuthenticatedApp(
                                         )
                                     },
                                     colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = Color.White,
-                                        selectedTextColor = Color(0xFFFF7A2F),
-                                        indicatorColor = NavIndicatorPill,
-                                        unselectedIconColor = TextSecondary,
-                                        unselectedTextColor = TextSecondary
+                                        selectedIconColor = NaviPurple,
+                                        selectedTextColor = NaviPurple,
+                                        indicatorColor = NaviPurpleSoft,
+                                        unselectedIconColor = InkSecondary,
+                                        unselectedTextColor = InkSecondary
                                     ),
                                     modifier = Modifier.testTag(dest.testTag)
                                 )
@@ -461,44 +486,46 @@ fun FireBattleAuthenticatedApp(
                         .padding(innerPadding)
                 ) {
                     composable(ROUTE_HOME) {
-                        BattleHubScreen(
+                        HomeScreen(
                             uiState = uiState,
-                            onOpenMatchesByStatus = { status ->
-                                navController.navigate("matches?status=$status&category=ALL")
+                            onPayFriend = { handleSlug ->
+                                prefillRecipientHandle = handleSlug
+                                openQrTab = false
+                                navigateTopLevel(ROUTE_PAY)
                             },
-                            onOpenCategory = { category ->
-                                val catParam = if (category.id == "ALL_MATCHES") "ALL_MATCHES" else category.id
-                                navController.navigate("matches?status=ALL&category=$catParam")
+                            onOpenMyQr = {
+                                openQrTab = true
+                                navigateTopLevel(ROUTE_PAY)
                             },
-                            onViewAllMatches = {
-                                navController.navigate("matches?status=ALL&category=ALL_MATCHES")
-                            },
-                            onOpenWallet = {
-                                navController.navigate(ROUTE_WALLET) {
-                                    popUpTo(ROUTE_HOME) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
-                            onOpenAdmin = openAdminOrShowNotice,
-                            onMarkNotificationsRead = viewModel::markNotificationsRead,
-                            onUpdateIdentity = viewModel::updatePlayerIdentity
+                            onOpenWallet = { navController.navigate(ROUTE_WALLET) },
+                            onOpenRewards = { navigateTopLevel(ROUTE_REWARDS) },
+                            onOpenHistory = { navigateTopLevel(ROUTE_HISTORY) },
+                            onOpenAdmin = openAdminOrNotice,
+                            onClaimDailyBonus = viewModel::claimDailyBonus,
+                            onMarkNotificationsRead = viewModel::markNotificationsRead
                         )
                     }
-                    composable(ROUTE_WALLET) {
-                        WalletScreen(
-                            uiState = uiState,
-                            onSubmitUpiRedeem = viewModel::submitUpiRedeem
-                        )
-                    }
-                    composable(ROUTE_REFER) {
+                    composable(ROUTE_REWARDS) {
                         ReferScreen(
                             uiState = uiState,
                             initialInviteCode = prefillInviteCode,
+                            onClaimDailyBonus = viewModel::claimDailyBonus,
                             onRedeemReferral = { input ->
                                 prefillInviteCode = null
                                 viewModel.claimReferralBonus(input)
                             }
+                        )
+                    }
+                    composable(ROUTE_PAY) {
+                        PayScreen(
+                            uiState = uiState,
+                            initialRecipient = prefillRecipientHandle,
+                            initialShowQr = openQrTab,
+                            isSending = isSendingCoins,
+                            lastTransferSuccess = lastTransferSuccess,
+                            onClearRecipientPrefill = { prefillRecipientHandle = null },
+                            onSendCoins = viewModel::sendCoins,
+                            onDismissSuccess = viewModel::clearLastTransferSuccess
                         )
                     }
                     composable(ROUTE_HISTORY) {
@@ -507,106 +534,36 @@ fun FireBattleAuthenticatedApp(
                     composable(ROUTE_PROFILE) {
                         ProfileScreen(
                             uiState = uiState,
-                            onOpenWallet = {
-                                navController.navigate(ROUTE_WALLET) {
-                                    popUpTo(ROUTE_HOME) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
+                            onOpenWallet = { navController.navigate(ROUTE_WALLET) },
+                            onOpenMyQr = {
+                                openQrTab = true
+                                navigateTopLevel(ROUTE_PAY)
                             },
-                            onOpenAdmin = openAdminOrShowNotice,
+                            onOpenAdmin = openAdminOrNotice,
                             onMarkNotificationsRead = viewModel::markNotificationsRead,
-                            onToggleImportanceNotice = viewModel::toggleImportanceNotice,
-                            onUpdateIdentity = viewModel::updatePlayerIdentity,
+                            onToggleNotifications = viewModel::toggleNotifications,
+                            onUpdateName = viewModel::updateProfileName,
                             onLogout = {
                                 signOutFromFirebase(credentialManager = credentialManager, scope = scope)
                             }
                         )
                     }
-                    composable(
-                        route = ROUTE_MATCHES,
-                        arguments = listOf(
-                            navArgument("status") { type = NavType.StringType; defaultValue = "ALL" },
-                            navArgument("category") { type = NavType.StringType; defaultValue = "ALL_MATCHES" }
-                        )
-                    ) { entry ->
-                        val statusArg = entry.arguments?.getString("status") ?: "ALL"
-                        val catArg = entry.arguments?.getString("category") ?: "ALL_MATCHES"
-                        MatchesLobbyScreen(
+                    composable(ROUTE_WALLET) {
+                        WalletScreen(
                             uiState = uiState,
-                            initialStatusFilter = if (statusArg == "ALL") null else statusArg,
-                            initialCategoryFilter = if (catArg == "ALL") null else catArg,
                             onBack = { navController.popBackStack() },
-                            onJoinAndPlay = { match ->
-                                viewModel.joinEsportMatch(match.id) { joinedMatch ->
-                                    val mode = ArenaMode.fromId(joinedMatch.arenaModeId)
-                                    viewModel.startArenaMatch(mode, waiveFee = true) {
-                                        arenaRunId++
-                                        navController.navigate("arena/${mode.id}?run=$arenaRunId")
-                                    }
-                                }
-                            },
-                            onQuickPlayMode = { mode ->
-                                viewModel.startArenaMatch(mode) {
-                                    arenaRunId++
-                                    navController.navigate("arena/${mode.id}?run=$arenaRunId")
-                                }
-                            }
+                            onSubmitUpiRedeem = viewModel::submitUpiRedeem
                         )
                     }
                     composable(ROUTE_ADMIN) {
                         AdminPanelScreen(
                             uiState = uiState,
-                            onBack = { navController.popBackStack() },
-                            onAdjustPlayerCoins = viewModel::adminAdjustPlayerCoins,
-                            onCreateMatch = viewModel::adminCreateEsportMatch,
-                            onUpdateMatchStatus = viewModel::adminUpdateMatchStatus,
-                            onDeleteMatch = viewModel::adminDeleteEsportMatch,
-                            onPublishAnnouncement = viewModel::adminPublishAnnouncement,
+                            onBackToPlayer = { navController.popBackStack() },
+                            onAdjustUserCoins = viewModel::adminAdjustUserCoins,
                             onProcessUpiRedeem = viewModel::adminProcessUpiRedeem,
+                            onPublishAnnouncement = viewModel::adminPublishAnnouncement,
                             onLogout = {
                                 signOutFromFirebase(credentialManager = credentialManager, scope = scope)
-                            }
-                        )
-                    }
-                    composable(
-                        route = "arena/{modeId}?run={runId}",
-                        arguments = listOf(
-                            navArgument("modeId") { type = NavType.StringType },
-                            navArgument("runId") { type = NavType.IntType; defaultValue = 0 }
-                        )
-                    ) { entry ->
-                        val mode = ArenaMode.fromId(entry.arguments?.getString("modeId"))
-                        val cfg = uiState.configFor(mode)
-                        val equippedSkin = uiState.skins.firstOrNull { it.id == uiState.profile.equippedSkinId }
-                        ArenaScreen(
-                            mode = mode,
-                            coinMultiplier = cfg.coinMultiplier,
-                            totalWaves = cfg.totalWaves,
-                            profile = uiState.profile,
-                            equippedSkin = equippedSkin,
-                            matchSummary = matchSummary,
-                            onMatchFinished = { wavesCleared, kills, arenaCoins, victory, durationSec ->
-                                viewModel.completeArenaMatch(
-                                    mode = mode,
-                                    wavesCleared = wavesCleared,
-                                    kills = kills,
-                                    arenaCoinsCollected = arenaCoins,
-                                    victory = victory,
-                                    durationSeconds = durationSec
-                                )
-                            },
-                            onPlayAgain = {
-                                viewModel.startArenaMatch(mode) {
-                                    arenaRunId++
-                                    navController.navigate("arena/${mode.id}?run=$arenaRunId") {
-                                        popUpTo(ROUTE_HOME) { inclusive = false }
-                                    }
-                                }
-                            },
-                            onExitArena = {
-                                viewModel.clearMatchSummary()
-                                navController.popBackStack(ROUTE_HOME, inclusive = false)
                             }
                         )
                     }
@@ -618,48 +575,23 @@ fun FireBattleAuthenticatedApp(
     if (showAdminRestrictedDialog) {
         AlertDialog(
             onDismissRequest = { showAdminRestrictedDialog = false },
-            containerColor = ObsidianCard,
-            title = { Text("Admin Access", color = TextPrimary) },
+            containerColor = SurfaceWhite,
+            title = { Text("Admin Access", color = InkPrimary, fontWeight = FontWeight.Bold) },
             text = {
                 Text(
-                    text = "Only the verified Admin Google account ($ADMIN_EMAIL) can open the Admin Panel and manage live coins or matches.\n\nSigned in as: ${uiState.profile.gmail.ifBlank { "Player" }}",
+                    text = "Only the verified Admin Google account ($ADMIN_EMAIL) can open the Admin Console.\n\nSigned in as: ${uiState.profile.gmail.ifBlank { "User" }}",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = TextSecondary
+                    color = InkSecondary
                 )
             },
             confirmButton = {
                 Button(
                     onClick = { showAdminRestrictedDialog = false },
-                    colors = ButtonDefaults.buttonColors(containerColor = FlameOrange, contentColor = ObsidianBg)
+                    colors = ButtonDefaults.buttonColors(containerColor = NaviPurple, contentColor = Color.White)
                 ) {
                     Text("OK")
                 }
             }
         )
-    }
-}
-
-@Composable
-private fun NavTabIcon(
-    dest: NavDestination,
-    selected: Boolean,
-    badgeCount: Int
-) {
-    val icon = if (selected) dest.selectedIcon else dest.unselectedIcon
-    if (badgeCount > 0) {
-        BadgedBox(
-            badge = {
-                Badge(
-                    containerColor = FireCoinGold,
-                    contentColor = ObsidianBg
-                ) {
-                    Text("$badgeCount")
-                }
-            }
-        ) {
-            Icon(icon, contentDescription = stringResource(dest.labelRes))
-        }
-    } else {
-        Icon(icon, contentDescription = stringResource(dest.labelRes))
     }
 }

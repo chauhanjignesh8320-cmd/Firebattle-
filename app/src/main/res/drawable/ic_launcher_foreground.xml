@@ -3,6 +3,6 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/ic_firebattle_crest_1797585341279"
+        android:drawable="@drawable/img_coinpay_icon_1797683256618"
         android:gravity="center" />
 </layer-list>

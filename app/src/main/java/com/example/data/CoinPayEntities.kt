@@ -1,0 +1,123 @@
+package com.example.data
+
+import androidx.annotation.Keep
+import com.google.firebase.Timestamp
+import com.google.firebase.firestore.DocumentId
+import com.google.firebase.firestore.IgnoreExtraProperties
+import com.google.firebase.firestore.ServerTimestamp
+
+@Keep
+@IgnoreExtraProperties
+data class UserProfile(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val callsign: String = "CoinPay User",
+    val gmail: String = "",
+    val payHandle: String = "",
+    val gameUid: String = "",
+    val coins: Int = 0,
+    val totalCoinsEarned: Int = 0,
+    val dailyStreak: Int = 0,
+    val lastCheckInEpochDay: Long = -1L,
+    val referralCode: String = "",
+    val referralClaimed: Boolean = false,
+    val importanceNoticeEnabled: Boolean = true,
+    val lastNotificationsReadAtMs: Long = 0L,
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
+) {
+    val displayHandle: String
+        get() = if (payHandle.isNotBlank()) "$payHandle@coinpay" else ""
+}
+
+@Keep
+@IgnoreExtraProperties
+data class PayHandleEntity(
+    @DocumentId val id: String = "",
+    val handle: String = "",
+    val ownerUid: String = "",
+    val displayName: String = "",
+    val visible: Boolean = true,
+    @ServerTimestamp val createdAt: Timestamp? = null
+) {
+    val displayHandle: String
+        get() = "$handle@coinpay"
+}
+
+@Keep
+@IgnoreExtraProperties
+data class CoinTransferEntity(
+    @DocumentId val id: String = "",
+    val senderUid: String = "",
+    val senderName: String = "",
+    val senderHandle: String = "",
+    val receiverUid: String = "",
+    val receiverName: String = "",
+    val receiverHandle: String = "",
+    val amount: Int = 0,
+    val cashbackCoins: Int = 0,
+    val note: String = "",
+    val claimedByReceiver: Boolean = false,
+    @ServerTimestamp val createdAt: Timestamp? = null
+) {
+    fun createdAtMillis(): Long = createdAt?.toDate()?.time ?: System.currentTimeMillis()
+}
+
+@Keep
+@IgnoreExtraProperties
+data class CoinTransactionEntity(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val title: String = "",
+    val amount: Int = 0,
+    val earn: Boolean = true,
+    @ServerTimestamp val createdAt: Timestamp? = null
+) {
+    fun timestampMillis(): Long = createdAt?.toDate()?.time ?: System.currentTimeMillis()
+}
+
+@Keep
+@IgnoreExtraProperties
+data class ReferralRewardEntity(
+    @DocumentId val id: String = "",
+    val referrerUid: String = "",
+    val referredUid: String = "",
+    val referredCallsign: String = "",
+    val codeUsed: String = "",
+    val rewardCoins: Int = 50,
+    val claimedByReferrer: Boolean = false,
+    @ServerTimestamp val createdAt: Timestamp? = null
+) {
+    fun timestampMillis(): Long = createdAt?.toDate()?.time ?: System.currentTimeMillis()
+}
+
+@Keep
+@IgnoreExtraProperties
+data class UpiRedeemRequestEntity(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val callsign: String = "",
+    val gmail: String = "",
+    val upiId: String = "",
+    val amountInr: Int = 10,
+    val coinsDeducted: Int = 100,
+    val status: String = "PENDING", // PENDING, PAID, REJECTED
+    val adminNote: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
+) {
+    fun createdAtMillis(): Long = createdAt?.toDate()?.time ?: System.currentTimeMillis()
+}
+
+@Keep
+@IgnoreExtraProperties
+data class AppNotificationEntity(
+    @DocumentId val id: String = "",
+    val title: String = "",
+    val message: String = "",
+    val visible: Boolean = true,
+    val createdBy: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null
+) {
+    fun createdAtMillis(): Long = createdAt?.toDate()?.time ?: 0L
+}

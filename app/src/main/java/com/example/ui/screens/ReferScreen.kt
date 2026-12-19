@@ -1,10 +1,8 @@
 package com.example.ui.screens
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import android.content.Intent
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,21 +18,19 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.GroupAdd
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -48,36 +44,42 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.data.CloudFireBattleRepository
-import com.example.data.ReferralRewardEntity
-import com.example.ui.FireBattleUiState
-import com.example.ui.theme.CyanPulse
-import com.example.ui.theme.EmeraldSafe
-import com.example.ui.theme.FireCoinGold
-import com.example.ui.theme.FlameOrange
-import com.example.ui.theme.ObsidianBg
-import com.example.ui.theme.ObsidianCard
-import com.example.ui.theme.ObsidianElevated
-import com.example.ui.theme.ObsidianOutline
-import com.example.ui.theme.TextPrimary
-import com.example.ui.theme.TextSecondary
+import com.example.R
+import com.example.data.CoinPayRepository
+import com.example.ui.CoinPayUiState
+import com.example.ui.theme.CanvasBg
+import com.example.ui.theme.CoinGold
+import com.example.ui.theme.CoinGoldDeep
+import com.example.ui.theme.CoinGoldSoft
+import com.example.ui.theme.InkPrimary
+import com.example.ui.theme.InkSecondary
+import com.example.ui.theme.NaviEmerald
+import com.example.ui.theme.NaviEmeraldDark
+import com.example.ui.theme.NaviEmeraldSoft
+import com.example.ui.theme.NaviPurple
+import com.example.ui.theme.NaviPurpleDark
+import com.example.ui.theme.NaviPurpleSoft
+import com.example.ui.theme.SurfaceWhite
 
 @Composable
 fun ReferScreen(
-    uiState: FireBattleUiState,
-    onRedeemReferral: (String) -> Unit,
-    modifier: Modifier = Modifier,
-    initialInviteCode: String? = null
+    uiState: CoinPayUiState,
+    initialInviteCode: String?,
+    onClaimDailyBonus: () -> Unit,
+    onRedeemReferral: (String) -> Unit
 ) {
     val context = LocalContext.current
     var inviteInput by remember { mutableStateOf("") }
-    var copiedNotice by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(initialInviteCode) {
         if (!initialInviteCode.isNullOrBlank()) {
@@ -85,93 +87,86 @@ fun ReferScreen(
         }
     }
 
-    val referralCode = uiState.profile.referralCode
-    val referralLink = uiState.referralLink
-
     Box(
-        modifier = modifier.fillMaxSize(),
-        contentAlignment = Alignment.TopCenter
+        modifier = Modifier
+            .fillMaxSize()
+            .background(CanvasBg)
     ) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 680.dp),
+                .widthIn(max = 680.dp)
+                .align(Alignment.TopCenter),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = "Refer & Earn",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = TextPrimary,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "Invite friends with your referral link — 1 Refer = 50 Coins for you & 50 Coins for your friend!",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = TextSecondary
-                    )
-                }
+                Text(
+                    text = "Rewards & Refer",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = InkPrimary,
+                    fontWeight = FontWeight.Bold
+                )
             }
 
             item {
                 Card(
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(containerColor = ObsidianCard),
-                    border = BorderStroke(1.dp, FireCoinGold.copy(alpha = 0.55f)),
+                    shape = RoundedCornerShape(22.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                            .height(150.dp)
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                text = "1 REFER = 50 COINS",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = FireCoinGold,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "${uiState.totalReferralsCount} Friends Joined",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = TextPrimary
-                            )
-                            Text(
-                                text = "Instant Coin reward in your wallet",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = TextSecondary
-                            )
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = ObsidianElevated,
-                            border = BorderStroke(1.dp, FireCoinGold.copy(alpha = 0.45f))
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.MonetizationOn,
-                                    contentDescription = null,
-                                    tint = FireCoinGold,
-                                    modifier = Modifier.size(24.dp)
+                        Image(
+                            painter = painterResource(id = R.drawable.img_coinpay_rewards_banner_1797683260039),
+                            contentDescription = stringResource(R.string.cd_rewards_banner),
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(
+                                            NaviPurpleDark.copy(alpha = 0.94f),
+                                            NaviPurple.copy(alpha = 0.72f),
+                                            Color.Transparent
+                                        )
+                                    )
                                 )
+                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(18.dp),
+                            verticalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Surface(
+                                color = CoinGold,
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
                                 Text(
-                                    text = "${uiState.referralCoinsEarned}",
+                                    text = "1 REFER = ${CoinPayRepository.REFERRAL_REWARD_COINS} COINS",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = InkPrimary,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                            Column {
+                                Text(
+                                    text = "Invite Friends, Both Earn!",
                                     style = MaterialTheme.typography.titleLarge,
-                                    color = FireCoinGold,
+                                    color = Color.White,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = "Coins Won",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = TextSecondary
+                                    text = "₹5 worth of Coins for every successful invite",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color.White.copy(alpha = 0.88f)
                                 )
                             }
                         }
@@ -181,110 +176,139 @@ fun ReferScreen(
 
             item {
                 Card(
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(containerColor = ObsidianCard),
-                    border = BorderStroke(1.dp, FlameOrange.copy(alpha = 0.55f)),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            modifier = Modifier.weight(1f)
                         ) {
-                            Icon(Icons.Default.Link, contentDescription = null, tint = CyanPulse)
-                            Text(
-                                text = "Your Referral Link & Code",
-                                style = MaterialTheme.typography.titleLarge,
-                                color = TextPrimary
-                            )
-                        }
-
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = ObsidianElevated,
-                            border = BorderStroke(1.dp, ObsidianOutline),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
+                            Box(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 6.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                    .size(44.dp)
+                                    .background(CoinGoldSoft, CircleShape),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "REFERRAL CODE",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = TextSecondary
-                                    )
-                                    Text(
-                                        text = referralCode,
-                                        style = MaterialTheme.typography.titleLarge,
-                                        color = FireCoinGold,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                                IconButton(
-                                    onClick = {
-                                        copyToClipboard(context, "FireBattle Referral Code", referralCode)
-                                        copiedNotice = "Referral code copied!"
-                                    },
-                                    modifier = Modifier.testTag("copy_referral_button")
-                                ) {
-                                    Icon(Icons.Default.ContentCopy, contentDescription = "Copy invite code", tint = TextPrimary)
-                                }
+                                Icon(
+                                    imageVector = Icons.Default.Star,
+                                    contentDescription = null,
+                                    tint = CoinGoldDeep
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column {
+                                Text(
+                                    text = "Daily Check-In",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = InkPrimary,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "Streak: Day ${uiState.profile.dailyStreak} • +10 to +25 Coins",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = InkSecondary
+                                )
                             }
                         }
-
-                        Surface(
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Button(
+                            onClick = onClaimDailyBonus,
+                            enabled = uiState.canClaimDailyBonus,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = NaviEmerald,
+                                contentColor = Color.White,
+                                disabledContainerColor = NaviEmeraldSoft,
+                                disabledContentColor = NaviEmeraldDark
+                            ),
                             shape = RoundedCornerShape(12.dp),
-                            color = ObsidianElevated,
-                            border = BorderStroke(1.dp, ObsidianOutline),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("rewards_daily_checkin_btn")
+                        ) {
+                            Text(if (uiState.canClaimDailyBonus) "Claim" else "Done")
+                        }
+                    }
+                }
+            }
+
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    StatCard(
+                        label = "Friends Joined",
+                        value = "${uiState.totalReferralsCount}",
+                        tint = NaviPurple,
+                        bg = NaviPurpleSoft,
+                        modifier = Modifier.weight(1f)
+                    )
+                    StatCard(
+                        label = "Refer Coins",
+                        value = "+${uiState.referralCoinsEarned}",
+                        tint = NaviEmeraldDark,
+                        bg = NaviEmeraldSoft,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+
+            item {
+                Card(
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            text = "Your Referral Code & Link",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = InkPrimary,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Surface(
+                            color = NaviPurpleSoft,
+                            shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                                    .padding(horizontal = 16.dp, vertical = 14.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
+                                Column {
                                     Text(
-                                        text = "REFERRAL LINK",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = TextSecondary
+                                        text = uiState.profile.referralCode.ifBlank { "PAY-000000" },
+                                        style = MaterialTheme.typography.titleLarge,
+                                        color = NaviPurple,
+                                        fontWeight = FontWeight.Bold
                                     )
                                     Text(
-                                        text = referralLink,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = CyanPulse,
+                                        text = uiState.referralLink,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = InkSecondary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
-                                IconButton(
-                                    onClick = {
-                                        copyToClipboard(context, "FireBattle Referral Link", referralLink)
-                                        copiedNotice = "Referral link copied!"
-                                    },
-                                    modifier = Modifier.testTag("copy_referral_link_button")
-                                ) {
-                                    Icon(Icons.Default.ContentCopy, contentDescription = "Copy referral link", tint = CyanPulse)
-                                }
                             }
-                        }
-
-                        if (!copiedNotice.isNullOrBlank()) {
-                            Text(
-                                text = copiedNotice.orEmpty(),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = EmeraldSafe
-                            )
                         }
 
                         Row(
@@ -293,40 +317,47 @@ fun ReferScreen(
                         ) {
                             OutlinedButton(
                                 onClick = {
-                                    copyToClipboard(context, "FireBattle Referral Link", referralLink)
-                                    copiedNotice = "Referral link copied!"
+                                    copyToClipboard(context, "Referral Link", uiState.referralLink)
                                 },
-                                shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.dp, CyanPulse.copy(alpha = 0.7f)),
+                                shape = RoundedCornerShape(14.dp),
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(48.dp)
-                                    .testTag("copy_link_action_button")
+                                    .testTag("copy_referral_link_btn")
                             ) {
-                                Icon(Icons.Default.ContentCopy, contentDescription = null, tint = CyanPulse, modifier = Modifier.size(18.dp))
+                                Icon(
+                                    imageVector = Icons.Default.ContentCopy,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Copy Link", color = CyanPulse)
+                                Text("Copy Link")
                             }
                             Button(
                                 onClick = {
-                                    val shareText = "Join FireBattle & get 50 Coins bonus! Use my referral link: $referralLink or enter code: $referralCode in Refer & Earn."
                                     val shareIntent = Intent(Intent.ACTION_SEND).apply {
                                         type = "text/plain"
-                                        putExtra(Intent.EXTRA_SUBJECT, "FireBattle Invite — Get 50 Coins!")
-                                        putExtra(Intent.EXTRA_TEXT, shareText)
+                                        putExtra(
+                                            Intent.EXTRA_TEXT,
+                                            "Join me on CoinPay & get 50 bonus Coins (₹5)!\nUse code: ${uiState.profile.referralCode}\nOpen link: ${uiState.referralLink}"
+                                        )
                                     }
                                     context.startActivity(Intent.createChooser(shareIntent, "Share Referral Link"))
                                 },
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = FlameOrange, contentColor = ObsidianBg),
+                                colors = ButtonDefaults.buttonColors(containerColor = NaviPurple),
+                                shape = RoundedCornerShape(14.dp),
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(48.dp)
-                                    .testTag("share_referral_link_button")
+                                    .testTag("share_referral_link_btn")
                             ) {
-                                Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Icon(
+                                    imageVector = Icons.Default.Share,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Share Link", fontWeight = FontWeight.Bold)
+                                Text("Share")
                             }
                         }
                     }
@@ -335,39 +366,53 @@ fun ReferScreen(
 
             item {
                 Card(
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(containerColor = ObsidianCard),
-                    border = BorderStroke(1.dp, ObsidianOutline),
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
-                        modifier = Modifier.padding(16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(18.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(Icons.Default.CardGiftcard, contentDescription = null, tint = FireCoinGold)
-                            Text(
-                                text = "Redeem Friend's Link or Code",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = TextPrimary,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-
-                        if (!uiState.profile.referralClaimed) {
-                            Text(
-                                text = "Paste a friend's referral link or enter their code to unlock +50 Coins for both of you.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = TextSecondary
-                            )
+                        Text(
+                            text = "Have a Friend's Code?",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = InkPrimary,
+                            fontWeight = FontWeight.Bold
+                        )
+                        if (uiState.profile.referralClaimed) {
+                            Surface(
+                                color = NaviEmeraldSoft,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.CheckCircle,
+                                        contentDescription = null,
+                                        tint = NaviEmeraldDark
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = "Referral bonus already claimed (+50 Coins)",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = NaviEmeraldDark,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+                        } else {
                             OutlinedTextField(
                                 value = inviteInput,
-                                onValueChange = { if (it.length <= 120) inviteInput = it },
-                                label = { Text("Referral Link or Code") },
-                                placeholder = { Text("FIRE-XXXXXX or firebattle://invite?code=...") },
+                                onValueChange = { inviteInput = it },
+                                label = { Text("Paste Invite Link or Referral Code") },
+                                placeholder = { Text("PAY-XXXXXX") },
                                 singleLine = true,
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -375,127 +420,116 @@ fun ReferScreen(
                             )
                             Button(
                                 onClick = {
-                                    val code = CloudFireBattleRepository.extractReferralCode(inviteInput)
-                                    onRedeemReferral(code.ifBlank { inviteInput })
+                                    onRedeemReferral(inviteInput)
+                                    inviteInput = ""
                                 },
                                 enabled = inviteInput.isNotBlank(),
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = FlameOrange, contentColor = ObsidianBg),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = NaviEmerald),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(50.dp)
-                                    .testTag("redeem_referral_button")
+                                    .height(48.dp)
+                                    .testTag("redeem_referral_btn")
                             ) {
-                                Text(
-                                    text = "Claim +50 Coins",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        } else {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = EmeraldSafe)
-                                Text(
-                                    text = "Welcome Referral Bonus (+50 Coins) already claimed!",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = EmeraldSafe
-                                )
+                                Text("Claim +50 Coins")
                             }
                         }
                     }
                 }
             }
 
-            item {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(Icons.Default.GroupAdd, contentDescription = null, tint = FlameOrange)
+            if (uiState.referralRewards.isNotEmpty()) {
+                item {
                     Text(
-                        text = "Referred Friends (${uiState.referralRewards.size})",
+                        text = "Referred Friends",
                         style = MaterialTheme.typography.titleMedium,
-                        color = TextPrimary,
+                        color = InkPrimary,
                         fontWeight = FontWeight.Bold
                     )
                 }
-            }
-
-            if (uiState.referralRewards.isEmpty()) {
-                item {
+                items(uiState.referralRewards, key = { it.referredUid }) { reward ->
                     Card(
-                        shape = MaterialTheme.shapes.medium,
-                        colors = CardDefaults.cardColors(containerColor = ObsidianCard),
-                        border = BorderStroke(1.dp, ObsidianOutline),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(
-                            text = "No referrals yet. Share your link above to earn 50 Coins every time a friend joins!",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = TextSecondary,
-                            modifier = Modifier.padding(16.dp)
-                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .background(NaviPurpleSoft, CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.CardGiftcard,
+                                        contentDescription = null,
+                                        tint = NaviPurple,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column {
+                                    Text(
+                                        text = reward.referredCallsign.ifBlank { "Friend" },
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = InkPrimary
+                                    )
+                                    Text(
+                                        text = formatShortTime(reward.timestampMillis()),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = InkSecondary
+                                    )
+                                }
+                            }
+                            Text(
+                                text = "+${reward.rewardCoins} Coins",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = NaviEmeraldDark,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
                 }
-            } else {
-                items(uiState.referralRewards, key = { it.referredUid.ifBlank { it.id } }) { reward ->
-                    ReferralRewardRow(reward = reward)
-                }
             }
-
-            item { Spacer(modifier = Modifier.height(8.dp)) }
         }
     }
 }
 
 @Composable
-private fun ReferralRewardRow(reward: ReferralRewardEntity) {
-    Card(
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = ObsidianCard),
-        border = BorderStroke(1.dp, ObsidianOutline),
-        modifier = Modifier.fillMaxWidth()
+private fun StatCard(
+    label: String,
+    value: String,
+    tint: Color,
+    bg: Color,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        color = bg,
+        shape = RoundedCornerShape(18.dp),
+        modifier = modifier
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+        Column(
+            modifier = Modifier.padding(16.dp)
         ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = reward.referredCallsign.ifBlank { "FirePlayer" },
-                    style = MaterialTheme.typography.titleSmall,
-                    color = TextPrimary,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    text = if (reward.claimedByReferrer) "50 Coins credited" else "Syncing reward...",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (reward.claimedByReferrer) EmeraldSafe else FireCoinGold
-                )
-            }
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = Color(0xFF1F2B22)
-            ) {
-                Text(
-                    text = "+${reward.rewardCoins} Coins",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = EmeraldSafe,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                )
-            }
+            Text(
+                text = value,
+                style = MaterialTheme.typography.headlineMedium,
+                color = tint,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = tint.copy(alpha = 0.85f)
+            )
         }
     }
-}
-
-private fun copyToClipboard(context: Context, label: String, text: String) {
-    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
 }

@@ -1,6 +1,6 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,151 +15,202 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.ui.FireBattleUiState
-import com.example.ui.theme.EmeraldSafe
-import com.example.ui.theme.FireCoinGold
-import com.example.ui.theme.ObsidianCard
-import com.example.ui.theme.ObsidianOutline
-import com.example.ui.theme.TextPrimary
-import com.example.ui.theme.TextSecondary
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import com.example.ui.CoinPayUiState
+import com.example.ui.theme.CanvasBg
+import com.example.ui.theme.CoinGoldDeep
+import com.example.ui.theme.CoinGoldSoft
+import com.example.ui.theme.DangerRed
+import com.example.ui.theme.DangerRedSoft
+import com.example.ui.theme.InkPrimary
+import com.example.ui.theme.InkSecondary
+import com.example.ui.theme.NaviEmeraldDark
+import com.example.ui.theme.NaviEmeraldSoft
+import com.example.ui.theme.NaviPurple
+import com.example.ui.theme.NaviPurpleSoft
+import com.example.ui.theme.SurfaceWhite
+
+private enum class HistoryFilter(val label: String) {
+    ALL("All"),
+    SENT("Sent"),
+    RECEIVED("Received"),
+    REWARDS("Rewards")
+}
 
 @Composable
 fun HistoryScreen(
-    uiState: FireBattleUiState,
-    modifier: Modifier = Modifier
+    uiState: CoinPayUiState
 ) {
-    val dateFormatter = remember { SimpleDateFormat("MMM dd, HH:mm", Locale.getDefault()) }
+    var filter by remember { mutableStateOf(HistoryFilter.ALL) }
+
+    val filteredTransactions = remember(uiState.transactions, filter) {
+        when (filter) {
+            HistoryFilter.ALL -> uiState.transactions
+            HistoryFilter.SENT -> uiState.transactions.filter { !it.earn }
+            HistoryFilter.RECEIVED -> uiState.transactions.filter {
+                it.earn && it.title.startsWith("Received", ignoreCase = true)
+            }
+            HistoryFilter.REWARDS -> uiState.transactions.filter {
+                it.earn && !it.title.startsWith("Received", ignoreCase = true)
+            }
+        }
+    }
 
     Box(
-        modifier = modifier.fillMaxSize(),
-        contentAlignment = Alignment.TopCenter
+        modifier = Modifier
+            .fillMaxSize()
+            .background(CanvasBg)
     ) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 680.dp),
+                .widthIn(max = 680.dp)
+                .align(Alignment.TopCenter),
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
                 Column {
                     Text(
-                        text = "Match History",
+                        text = "Transaction History",
                         style = MaterialTheme.typography.headlineMedium,
-                        color = TextPrimary
+                        color = InkPrimary,
+                        fontWeight = FontWeight.Bold
                     )
-                    Text(
-                        text = "Your FireBattle arena battles & tournament records",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = TextSecondary
-                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(HistoryFilter.entries) { entry ->
+                            FilterChip(
+                                selected = filter == entry,
+                                onClick = { filter = entry },
+                                label = { Text(entry.label) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = NaviPurpleSoft,
+                                    selectedLabelColor = NaviPurple
+                                ),
+                                modifier = Modifier.testTag("history_filter_${entry.name.lowercase()}")
+                            )
+                        }
+                    }
                 }
             }
 
-            if (uiState.matchRecords.isEmpty()) {
+            if (filteredTransactions.isEmpty()) {
                 item {
-                    Surface(
-                        shape = MaterialTheme.shapes.large,
-                        color = ObsidianCard,
-                        border = BorderStroke(1.dp, ObsidianOutline),
+                    Card(
+                        shape = RoundedCornerShape(18.dp),
+                        colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
-                            modifier = Modifier.padding(24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(28.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.History,
-                                contentDescription = null,
-                                tint = TextSecondary,
-                                modifier = Modifier.size(36.dp)
-                            )
-                            Text("No Battles Played Yet", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                             Text(
-                                "Pick any mode on the Home screen and play a match to record stats and Coins!",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = TextSecondary
+                                text = "No transactions found",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = InkPrimary,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "Transfers, cashback, referral rewards, and UPI redeems appear here.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = InkSecondary
                             )
                         }
                     }
                 }
             } else {
-                items(uiState.matchRecords, key = { it.id }) { record ->
+                items(filteredTransactions, key = { it.id }) { tx ->
+                    val isReward = tx.earn && (
+                        tx.title.contains("Cashback", ignoreCase = true) ||
+                            tx.title.contains("Daily", ignoreCase = true) ||
+                            tx.title.contains("Refer", ignoreCase = true)
+                        )
+                    val (bg, fg, icon) = when {
+                        !tx.earn -> Triple(DangerRedSoft, DangerRed, Icons.Default.ArrowUpward)
+                        isReward -> Triple(CoinGoldSoft, CoinGoldDeep, Icons.Default.CardGiftcard)
+                        else -> Triple(NaviEmeraldSoft, NaviEmeraldDark, Icons.Default.ArrowDownward)
+                    }
                     Card(
-                        shape = MaterialTheme.shapes.medium,
-                        colors = CardDefaults.cardColors(containerColor = ObsidianCard),
-                        border = BorderStroke(
-                            1.dp,
-                            if (record.victory) EmeraldSafe.copy(alpha = 0.5f) else ObsidianOutline
-                        ),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.weight(1f)
+                            Box(
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .background(bg, CircleShape),
+                                contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.EmojiEvents,
-                                    contentDescription = null,
-                                    tint = if (record.victory) FireCoinGold else TextSecondary,
-                                    modifier = Modifier.size(28.dp)
+                                    imageVector = icon,
+                                    contentDescription = if (tx.earn) "Earned" else "Spent",
+                                    tint = fg,
+                                    modifier = Modifier.size(20.dp)
                                 )
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column {
-                                    Text(
-                                        text = "${record.modeTitle} • ${if (record.victory) "Victory" else "Eliminated"}",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = if (record.victory) EmeraldSafe else TextPrimary
-                                    )
-                                    Text(
-                                        text = "Waves: ${record.wavesCleared} • KOs: ${record.kills} • ${record.durationSeconds}s",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = TextSecondary
-                                    )
-                                    Text(
-                                        text = dateFormatter.format(Date(record.timestampMillis())),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = TextSecondary
-                                    )
-                                }
                             }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = tx.title,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = InkPrimary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = formatShortTime(tx.timestampMillis()),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = InkSecondary
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "+${record.coinsEarned} Coins",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = FireCoinGold
+                                text = if (tx.earn) "+${tx.amount}" else "-${tx.amount}",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = fg,
+                                fontWeight = FontWeight.Bold
                             )
                         }
                     }
                 }
             }
-
-            item { Spacer(modifier = Modifier.height(8.dp)) }
         }
     }
 }

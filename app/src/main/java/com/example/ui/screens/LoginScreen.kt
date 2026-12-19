@@ -1,10 +1,7 @@
 package com.example.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,14 +22,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Login
-import androidx.compose.material.icons.filled.CloudDone
-import androidx.compose.material.icons.filled.MonetizationOn
+import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -63,152 +58,170 @@ import androidx.credentials.CredentialManager
 import com.example.R
 import com.example.data.attemptAutoSignIn
 import com.example.data.onGoogleSignInClicked
-import com.example.ui.theme.CyanPulse
-import com.example.ui.theme.EmberRed
-import com.example.ui.theme.EmeraldSafe
-import com.example.ui.theme.FireCoinGold
-import com.example.ui.theme.ObsidianBg
-import com.example.ui.theme.ObsidianCard
-import com.example.ui.theme.ObsidianElevated
-import com.example.ui.theme.ObsidianOutline
-import com.example.ui.theme.TextPrimary
-import com.example.ui.theme.TextSecondary
-
-private val LoginOrange = Color(0xFFFF6B1A)
+import com.example.ui.theme.CoinGold
+import com.example.ui.theme.DangerRed
+import com.example.ui.theme.DangerRedSoft
+import com.example.ui.theme.InkPrimary
+import com.example.ui.theme.InkSecondary
+import com.example.ui.theme.NaviEmerald
+import com.example.ui.theme.NaviEmeraldDark
+import com.example.ui.theme.NaviEmeraldSoft
+import com.example.ui.theme.NaviPurple
+import com.example.ui.theme.NaviPurpleDark
+import com.example.ui.theme.NaviPurpleSoft
+import com.example.ui.theme.SurfaceWhite
 
 @Composable
 fun LoginScreen(
-    onAuthSuccess: () -> Unit,
-    modifier: Modifier = Modifier
+    onAuthSuccess: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
 
-    var isLoading by remember { mutableStateOf(false) }
+    var isCheckingSession by remember { mutableStateOf(true) }
+    var isSigningIn by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         attemptAutoSignIn(
             context = context,
             credentialManager = credentialManager,
-            onAuthSuccess = onAuthSuccess,
-            onUnauthenticated = {},
+            onAuthSuccess = {
+                isCheckingSession = false
+                onAuthSuccess()
+            },
+            onUnauthenticated = {
+                isCheckingSession = false
+            },
             scope = scope
         )
     }
 
     Box(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(Color(0xFF1A1025), Color(0xFF111422), ObsidianBg)
+                    colors = listOf(NaviPurpleDark, NaviPurple, Color(0xFF4F1D85))
                 )
             )
-            .windowInsetsPadding(WindowInsets.safeDrawing),
-        contentAlignment = Alignment.Center
+            .windowInsetsPadding(WindowInsets.safeDrawing)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 520.dp)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 22.dp, vertical = 28.dp),
+                .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Box(
-                contentAlignment = Alignment.Center,
+            Column(
                 modifier = Modifier
-                    .size(104.dp)
-                    .background(
-                        Brush.radialGradient(
-                            colors = listOf(LoginOrange.copy(alpha = 0.48f), Color.Transparent)
-                        ),
-                        shape = CircleShape
-                    )
+                    .fillMaxWidth()
+                    .widthIn(max = 520.dp)
+                    .padding(horizontal = 24.dp, vertical = 32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Image(
-                    painter = painterResource(id = R.drawable.ic_firebattle_crest_1797585341279),
-                    contentDescription = stringResource(R.string.cd_arena_badge),
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .size(86.dp)
-                        .clip(CircleShape)
-                        .border(2.5.dp, FireCoinGold, CircleShape)
+                Surface(
+                    shape = RoundedCornerShape(28.dp),
+                    color = SurfaceWhite.copy(alpha = 0.14f),
+                    modifier = Modifier.size(96.dp)
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.img_coinpay_icon_1797683256618),
+                        contentDescription = stringResource(R.string.cd_coinpay_logo),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(6.dp)
+                            .clip(RoundedCornerShape(22.dp))
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(18.dp))
+
+                Text(
+                    text = stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.displayLarge,
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Fast Virtual Coin Transfers & Rewards",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = Color.White.copy(alpha = 0.86f),
+                    textAlign = TextAlign.Center
+                )
+
+                Spacer(modifier = Modifier.height(28.dp))
+
+                FeatureHighlightRow(
+                    icon = Icons.Default.Bolt,
+                    title = "Instant Coin Transfers",
+                    subtitle = "Send & receive using @coinpay ID or QR link",
+                    iconTint = CoinGold
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                FeatureHighlightRow(
+                    icon = Icons.Default.CardGiftcard,
+                    title = "5% Instant Cashback & Refer",
+                    subtitle = "Earn Coins on transfers + 50 Coins per friend",
+                    iconTint = NaviEmerald
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                FeatureHighlightRow(
+                    icon = Icons.Default.AccountBalanceWallet,
+                    title = "10 Coins = ₹1 UPI Redeem",
+                    subtitle = "Withdraw ₹10 to ₹1,000 straight to your UPI",
+                    iconTint = Color(0xFF93C5FD)
                 )
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
-
-            Text(
-                text = "FIREBATTLE",
-                style = MaterialTheme.typography.headlineLarge,
-                color = TextPrimary,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = "Esports Coin Hub • Live Cloud Sync",
-                style = MaterialTheme.typography.bodyMedium,
-                color = FireCoinGold
-            )
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            Card(
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = ObsidianCard),
-                border = BorderStroke(1.dp, ObsidianOutline),
-                modifier = Modifier.fillMaxWidth()
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 520.dp),
+                shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+                color = SurfaceWhite,
+                shadowElevation = 12.dp
             ) {
                 Column(
-                    modifier = Modifier.padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = "Sign in with Google",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = TextPrimary,
+                        text = "Welcome to CoinPay",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = InkPrimary,
                         fontWeight = FontWeight.Bold
                     )
+                    Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Use your Google account to sync your Coin wallet, Game UID, and live tournament rooms across devices.",
+                        text = "Sign in with Google to get your personal @coinpay ID and start earning rewards.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = TextSecondary
+                        color = InkSecondary,
+                        textAlign = TextAlign.Center
                     )
 
-                    LoginFeatureRow(
-                        icon = Icons.Default.CloudDone,
-                        tint = CyanPulse,
-                        title = "Multi-Device Cloud Sync",
-                        subtitle = "Your Coins & Match entries stay safe online"
-                    )
-                    LoginFeatureRow(
-                        icon = Icons.Default.MonetizationOn,
-                        tint = FireCoinGold,
-                        title = "Live Coin Rewards",
-                        subtitle = "Admin grants, match entry fees & prize payouts"
-                    )
-                    LoginFeatureRow(
-                        icon = Icons.Default.VerifiedUser,
-                        tint = EmeraldSafe,
-                        title = "Game UID Linked Profile",
-                        subtitle = "Add or update your Game UID anytime in Profile"
-                    )
+                    Spacer(modifier = Modifier.height(22.dp))
 
-                    AnimatedVisibility(visible = !errorMessage.isNullOrBlank()) {
+                    if (errorMessage != null) {
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = EmberRed.copy(alpha = 0.16f),
-                            border = BorderStroke(1.dp, EmberRed.copy(alpha = 0.5f)),
-                            modifier = Modifier.fillMaxWidth()
+                            color = DangerRedSoft,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 14.dp)
                         ) {
                             Text(
-                                text = errorMessage.orEmpty(),
+                                text = errorMessage ?: "",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFFFF8A80),
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                                color = DangerRed,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                textAlign = TextAlign.Center
                             )
                         }
                     }
@@ -216,96 +229,128 @@ fun LoginScreen(
                     Button(
                         onClick = {
                             errorMessage = null
-                            isLoading = true
+                            isSigningIn = true
                             onGoogleSignInClicked(
                                 context = context,
                                 credentialManager = credentialManager,
                                 onAuthSuccess = {
-                                    isLoading = false
+                                    isSigningIn = false
                                     onAuthSuccess()
                                 },
                                 onAuthError = { msg ->
-                                    isLoading = false
+                                    isSigningIn = false
                                     errorMessage = msg
                                 },
-                                scope = scope,
-                                onAuthCancelled = { detail ->
-                                    isLoading = false
-                                    val extra = detail?.takeIf { it.isNotBlank() }?.let { "\n($it)" }.orEmpty()
-                                    errorMessage = "Sign-in cancelled or blocked. Make sure GitHub repo has matching debug.keystore.base64.$extra"
-                                }
+                                onAuthCancelled = {
+                                    isSigningIn = false
+                                },
+                                scope = scope
                             )
                         },
-                        enabled = !isLoading,
-                        shape = RoundedCornerShape(14.dp),
+                        enabled = !isSigningIn && !isCheckingSession,
+                        shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = LoginOrange,
-                            contentColor = Color.White
+                            containerColor = NaviEmerald,
+                            contentColor = Color.White,
+                            disabledContainerColor = NaviEmeraldSoft,
+                            disabledContentColor = NaviEmeraldDark
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(54.dp)
                             .testTag("google_sign_in_button")
                     ) {
-                        if (isLoading) {
+                        if (isSigningIn || isCheckingSession) {
                             CircularProgressIndicator(
-                                modifier = Modifier.size(22.dp),
                                 color = Color.White,
-                                strokeWidth = 2.5.dp
+                                strokeWidth = 2.5.dp,
+                                modifier = Modifier.size(20.dp)
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Text(
-                                text = "SIGNING IN...",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold
+                                text = if (isCheckingSession) "Checking session..." else "Signing in...",
+                                style = MaterialTheme.typography.labelLarge
                             )
                         } else {
-                            Icon(Icons.AutoMirrored.Filled.Login, contentDescription = null)
+                            Icon(
+                                imageVector = Icons.Default.VerifiedUser,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp)
+                            )
                             Spacer(modifier = Modifier.width(10.dp))
                             Text(
-                                text = "SIGN IN WITH GOOGLE",
-                                style = MaterialTheme.typography.labelLarge,
+                                text = "Continue with Google",
+                                style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
                         }
                     }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    Surface(
+                        color = NaviPurpleSoft,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = stringResource(R.string.virtual_coins_notice),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = NaviPurple,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                        )
+                    }
                 }
             }
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            Text(
-                text = "Your Gmail is verified automatically via Google Sign-In.",
-                style = MaterialTheme.typography.bodySmall,
-                color = TextSecondary.copy(alpha = 0.78f),
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 12.dp)
-            )
         }
     }
 }
 
 @Composable
-private fun LoginFeatureRow(
+private fun FeatureHighlightRow(
     icon: ImageVector,
-    tint: Color,
     title: String,
-    subtitle: String
+    subtitle: String,
+    iconTint: Color
 ) {
     Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = ObsidianElevated,
+        color = Color.White.copy(alpha = 0.11f),
+        shape = RoundedCornerShape(18.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .background(Color.White.copy(alpha = 0.16f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
             Spacer(modifier = Modifier.width(12.dp))
-            Column {
-                Text(title, style = MaterialTheme.typography.titleSmall, color = TextPrimary)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.8f)
+                )
             }
         }
     }
