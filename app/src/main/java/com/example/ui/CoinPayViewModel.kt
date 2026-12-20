@@ -9,6 +9,7 @@ import com.example.data.CoinPayRepository
 import com.example.data.CoinTransactionEntity
 import com.example.data.CoinTransferEntity
 import com.example.data.CoinTransferResult
+import com.example.data.GameConfigEntity
 import com.example.data.PayHandleEntity
 import com.example.data.ReferralRewardEntity
 import com.example.data.ShopPaymentEntity
@@ -51,7 +52,8 @@ data class CoinPayUiState(
     val adminUpiRedeems: List<UpiRedeemRequestEntity> = emptyList(),
     val adminTransfers: List<CoinTransferEntity> = emptyList(),
     val adminShopPayments: List<ShopPaymentEntity> = emptyList(),
-    val adminBankAccounts: Map<String, BankAccountEntity> = emptyMap()
+    val adminBankAccounts: Map<String, BankAccountEntity> = emptyMap(),
+    val gameConfig: GameConfigEntity = GameConfigEntity()
 ) {
     val hasBankAccount: Boolean
         get() = bankAccount != null && bankAccount.accountNumber.isNotBlank()
@@ -150,8 +152,9 @@ class CoinPayViewModel(
     val uiState: StateFlow<CoinPayUiState> = combine(
         userDataFlow,
         networkDataFlow,
-        adminDataFlow
-    ) { user, net, admin ->
+        adminDataFlow,
+        repository.observeGameConfig(currentUserId)
+    ) { user, net, admin, gameConfig ->
         CoinPayUiState(
             isLoading = user.profile == null,
             errorMessage = null,
@@ -169,7 +172,8 @@ class CoinPayViewModel(
             adminUpiRedeems = admin.redeems,
             adminTransfers = admin.transfers,
             adminShopPayments = admin.shopPayments,
-            adminBankAccounts = admin.bankAccounts
+            adminBankAccounts = admin.bankAccounts,
+            gameConfig = gameConfig
         )
     }.catch { error ->
         val firestoreError = generateSequence(error) { it.cause }
@@ -456,6 +460,14 @@ class CoinPayViewModel(
             repository.adminPublishAnnouncement(title, message)
                 .onSuccess { _snackbarEvents.emit("Announcement broadcast!") }
                 .onFailure { err -> _snackbarEvents.emit(err.message ?: "Broadcast failed") }
+        }
+    }
+
+    fun adminUpdateGameConfig(config: GameConfigEntity) {
+        viewModelScope.launch {
+            repository.adminUpdateGameConfig(config)
+                .onSuccess { _snackbarEvents.emit("Live game settings saved!") }
+                .onFailure { err -> _snackbarEvents.emit(err.message ?: "Failed to save game settings") }
         }
     }
 

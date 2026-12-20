@@ -86,8 +86,15 @@ import com.example.game.TableTier
 import com.example.game.TeenPattiGameController
 import com.example.ui.CoinPayViewModel
 import com.example.ui.screens.AdminPanelScreen
+import com.example.ui.screens.AndarBaharGameScreen
+import com.example.ui.screens.DragonTigerGameScreen
+import com.example.ui.screens.HighLowGameScreen
 import com.example.ui.screens.LoginScreen
+import com.example.ui.screens.LuckyGemsSlotScreen
 import com.example.ui.screens.RoyalFeltBackground
+import com.example.ui.screens.RoyalSpinGameScreen
+import com.example.ui.screens.SevenUpDownGameScreen
+import com.example.ui.screens.SkyFlightGameScreen
 import com.example.ui.screens.TeenPattiHistoryScreen
 import com.example.ui.screens.TeenPattiLobbyScreen
 import com.example.ui.screens.TeenPattiProfileScreen
@@ -118,6 +125,13 @@ const val ROUTE_REWARDS = "rewards"
 const val ROUTE_HISTORY = "history"
 const val ROUTE_PROFILE = "profile"
 const val ROUTE_TABLE = "table"
+const val ROUTE_SKY_FLIGHT = "sky_flight"
+const val ROUTE_HIGH_LOW = "high_low"
+const val ROUTE_ROYAL_SPIN = "royal_spin"
+const val ROUTE_ANDAR_BAHAR = "andar_bahar"
+const val ROUTE_DRAGON_TIGER = "dragon_tiger"
+const val ROUTE_SEVEN_UP_DOWN = "seven_up_down"
+const val ROUTE_LUCKY_GEMS = "lucky_gems"
 const val ROUTE_ADMIN = "admin"
 
 private data class NavDestination(
@@ -324,7 +338,16 @@ fun TeenPattiAuthenticatedApp(
     val snackbarHostState = remember { SnackbarHostState() }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
-    val isFullScreen = currentRoute == ROUTE_TABLE || currentRoute == ROUTE_ADMIN
+    val isFullScreen = currentRoute == ROUTE_LOBBY ||
+        currentRoute == ROUTE_TABLE ||
+        currentRoute == ROUTE_SKY_FLIGHT ||
+        currentRoute == ROUTE_HIGH_LOW ||
+        currentRoute == ROUTE_ROYAL_SPIN ||
+        currentRoute == ROUTE_ANDAR_BAHAR ||
+        currentRoute == ROUTE_DRAGON_TIGER ||
+        currentRoute == ROUTE_SEVEN_UP_DOWN ||
+        currentRoute == ROUTE_LUCKY_GEMS ||
+        currentRoute == ROUTE_ADMIN
 
     var showAdminRestrictedDialog by remember { mutableStateOf(false) }
     var prefillInviteCode by remember(currentUserId) { mutableStateOf<String?>(null) }
@@ -479,9 +502,75 @@ fun TeenPattiAuthenticatedApp(
                                     navController.navigate(ROUTE_TABLE)
                                 }
                             },
+                            onOpenSkyFlight = { navController.navigate(ROUTE_SKY_FLIGHT) },
+                            onOpenHighLow = { navController.navigate(ROUTE_HIGH_LOW) },
+                            onOpenRoyalSpin = { navController.navigate(ROUTE_ROYAL_SPIN) },
+                            onOpenAndarBahar = { navController.navigate(ROUTE_ANDAR_BAHAR) },
+                            onOpenDragonTiger = { navController.navigate(ROUTE_DRAGON_TIGER) },
+                            onOpenSevenUpDown = { navController.navigate(ROUTE_SEVEN_UP_DOWN) },
+                            onOpenLuckyGems = { navController.navigate(ROUTE_LUCKY_GEMS) },
                             onClaimStarterOrRefill = viewModel::claimFreeChipRefill,
                             onClaimDailyBonus = viewModel::claimDailyBonus,
-                            onOpenRewards = { navigateTopLevel(ROUTE_REWARDS) }
+                            onOpenRewards = { navigateTopLevel(ROUTE_REWARDS) },
+                            onOpenHistory = { navigateTopLevel(ROUTE_HISTORY) },
+                            onOpenProfile = { navigateTopLevel(ROUTE_PROFILE) },
+                            onOpenAdmin = openAdminOrNotice
+                        )
+                    }
+                    composable(ROUTE_ANDAR_BAHAR) {
+                        AndarBaharGameScreen(
+                            availableChips = uiState.profile.coins,
+                            onBack = { navController.popBackStack() },
+                            onSettleResult = viewModel::recordTeenPattiResult,
+                            onClaimRefill = viewModel::claimFreeChipRefill
+                        )
+                    }
+                    composable(ROUTE_DRAGON_TIGER) {
+                        DragonTigerGameScreen(
+                            availableChips = uiState.profile.coins,
+                            onBack = { navController.popBackStack() },
+                            onSettleResult = viewModel::recordTeenPattiResult,
+                            onClaimRefill = viewModel::claimFreeChipRefill
+                        )
+                    }
+                    composable(ROUTE_SEVEN_UP_DOWN) {
+                        SevenUpDownGameScreen(
+                            availableChips = uiState.profile.coins,
+                            onBack = { navController.popBackStack() },
+                            onSettleResult = viewModel::recordTeenPattiResult,
+                            onClaimRefill = viewModel::claimFreeChipRefill
+                        )
+                    }
+                    composable(ROUTE_LUCKY_GEMS) {
+                        LuckyGemsSlotScreen(
+                            availableChips = uiState.profile.coins,
+                            onBack = { navController.popBackStack() },
+                            onSettleResult = viewModel::recordTeenPattiResult,
+                            onClaimRefill = viewModel::claimFreeChipRefill
+                        )
+                    }
+                    composable(ROUTE_SKY_FLIGHT) {
+                        SkyFlightGameScreen(
+                            availableChips = uiState.profile.coins,
+                            onBack = { navController.popBackStack() },
+                            onSettleResult = viewModel::recordTeenPattiResult,
+                            onClaimRefill = viewModel::claimFreeChipRefill
+                        )
+                    }
+                    composable(ROUTE_HIGH_LOW) {
+                        HighLowGameScreen(
+                            availableChips = uiState.profile.coins,
+                            onBack = { navController.popBackStack() },
+                            onSettleResult = viewModel::recordTeenPattiResult,
+                            onClaimRefill = viewModel::claimFreeChipRefill
+                        )
+                    }
+                    composable(ROUTE_ROYAL_SPIN) {
+                        RoyalSpinGameScreen(
+                            availableChips = uiState.profile.coins,
+                            onBack = { navController.popBackStack() },
+                            onSettleResult = viewModel::recordTeenPattiResult,
+                            onClaimRefill = viewModel::claimFreeChipRefill
                         )
                     }
                     composable(ROUTE_TABLE) {
@@ -541,6 +630,7 @@ fun TeenPattiAuthenticatedApp(
                             uiState = uiState,
                             onBackToPlayer = { navController.popBackStack() },
                             onAdjustUserCoins = viewModel::adminAdjustUserCoins,
+                            onUpdateGameConfig = viewModel::adminUpdateGameConfig,
                             onProcessShopPayment = viewModel::adminProcessShopPayment,
                             onProcessUpiRedeem = viewModel::adminProcessUpiRedeem,
                             onPublishAnnouncement = viewModel::adminPublishAnnouncement,

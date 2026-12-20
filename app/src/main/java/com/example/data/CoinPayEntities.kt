@@ -189,3 +189,40 @@ data class ParsedShopQr(
     val amountInr: Int? = null
 )
 
+@Keep
+@IgnoreExtraProperties
+data class GameConfigEntity(
+    @DocumentId val id: String = "games",
+    val maintenanceMode: Boolean = false,
+    val disabledGames: List<String> = emptyList(),
+    val tickerMessage: String = "",
+    val starterChips: Int = 1000,
+    val refillChips: Int = 500,
+    val updatedBy: String = "",
+    @ServerTimestamp val updatedAt: Timestamp? = null
+) {
+    fun isGameEnabled(gameId: String): Boolean = !maintenanceMode && gameId !in disabledGames
+}
+
+data class ManagedGameEntry(
+    val id: String,
+    val title: String,
+    val category: String
+)
+
+val ManagedGamesCatalog: List<ManagedGameEntry> = listOf(
+    ManagedGameEntry("classic_patti", "Classic Teen Patti", "Teen Patti"),
+    ManagedGameEntry("joker_patti", "Joker Teen Patti", "Teen Patti"),
+    ManagedGameEntry("ak47_patti", "AK47 Teen Patti", "Teen Patti"),
+    ManagedGameEntry("muflis_patti", "Muflis (Lowball)", "Teen Patti"),
+    ManagedGameEntry("royal_table", "Royal Table (Boot 50)", "Teen Patti"),
+    ManagedGameEntry("vip_table", "VIP Crown (Boot 100)", "Teen Patti"),
+    ManagedGameEntry("andar_bahar", "Andar Bahar", "Card Duel"),
+    ManagedGameEntry("dragon_tiger", "Dragon vs Tiger", "Card Duel"),
+    ManagedGameEntry("high_low", "High-Low Cards", "Card Duel"),
+    ManagedGameEntry("sky_flight", "Sky Flight", "Arcade"),
+    ManagedGameEntry("royal_spin", "Fortune Spin", "Arcade"),
+    ManagedGameEntry("lucky_gems", "Lucky Gems Slot", "Slots"),
+    ManagedGameEntry("seven_up_down", "7 Up 7 Down", "Dice")
+)
+

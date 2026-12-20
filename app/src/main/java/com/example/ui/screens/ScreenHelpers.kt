@@ -67,7 +67,7 @@ internal fun NotificationsDialog(
                 } else {
                     notifications.take(8).forEach { notice ->
                         Surface(
-                            color = SimpleCanvas,
+                            color = androidx.compose.ui.graphics.Color(0xFFF3F4F6),
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {

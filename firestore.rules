@@ -434,6 +434,35 @@ service cloud.firestore {
       allow delete: if isAdmin() && isValidId(notificationId);
     }
 
+    match /app_config/{configId} {
+      allow get: if isSignedIn() && isValidId(configId);
+      allow list: if isSignedIn();
+      allow create, update: if isAdmin() &&
+                               isValidId(configId) &&
+                               incoming().keys().hasAll([
+                                 'maintenanceMode', 'disabledGames', 'tickerMessage',
+                                 'starterChips', 'refillChips', 'updatedBy', 'updatedAt'
+                               ]) &&
+                               incoming().keys().hasOnly([
+                                 'maintenanceMode', 'disabledGames', 'tickerMessage',
+                                 'starterChips', 'refillChips', 'updatedBy', 'updatedAt'
+                               ]) &&
+                               incoming().maintenanceMode is bool &&
+                               incoming().disabledGames is list &&
+                               incoming().disabledGames.size() <= 30 &&
+                               incoming().tickerMessage is string &&
+                               incoming().tickerMessage.size() <= 160 &&
+                               incoming().starterChips is int &&
+                               incoming().starterChips >= 100 && incoming().starterChips <= 5000 &&
+                               incoming().refillChips is int &&
+                               incoming().refillChips >= 100 && incoming().refillChips <= 2000 &&
+                               incoming().updatedBy is string &&
+                               incoming().updatedBy == request.auth.uid &&
+                               incoming().updatedAt is timestamp &&
+                               incoming().updatedAt <= request.time;
+      allow delete: if isAdmin() && isValidId(configId);
+    }
+
     match /upi_redeems/{redeemId} {
       allow get: if isSignedIn() && isValidId(redeemId) && (existing().userId == request.auth.uid || isAdmin());
       allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);

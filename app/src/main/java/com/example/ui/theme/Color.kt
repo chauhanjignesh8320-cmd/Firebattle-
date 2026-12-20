@@ -37,6 +37,22 @@ val TextOnFelt = Color(0xFFF8FAFC)
 val TextOnFeltMuted = Color(0xFFA7C4B9)
 val TextOnGold = Color(0xFF1C1404)
 
+// --- Royal Arcade Lobby Palette (Purple, Gold & Glossy Blue) ---
+val ArcadePurpleDeep = Color(0xFF28054E)
+val ArcadePurpleMid = Color(0xFF4C0D8A)
+val ArcadePurpleBright = Color(0xFF7B1FA2)
+val ArcadeMagentaGlow = Color(0xFFB31DBB)
+val ArcadeGoldTop = Color(0xFFFFD84D)
+val ArcadeGoldMid = Color(0xFFF5A623)
+val ArcadeGoldDark = Color(0xFFAD6200)
+val ArcadeRailBg = Color(0xFF330861)
+val ArcadeBlueTop = Color(0xFF1DA1F2)
+val ArcadeBlueDeep = Color(0xFF0A4DA2)
+val ArcadeGreenPlus = Color(0xFF22C55E)
+val ArcadeGreenDark = Color(0xFF15803D)
+val ArcadeCardCharcoal = Color(0xFF1F1F24)
+val ArcadeCrimson = Color(0xFFE11D48)
+
 // --- Legacy tokens retained for shared components ---
 val NaviPurple = FeltEmerald
 val NaviPurpleDark = FeltEmeraldDark

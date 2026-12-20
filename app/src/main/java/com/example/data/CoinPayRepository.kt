@@ -63,6 +63,47 @@ class CoinPayRepository(
             }
     }
 
+    fun observeGameConfig(userId: String): Flow<GameConfigEntity> {
+        if (userId.isBlank()) return flowOf(GameConfigEntity())
+        val path = "app_config/games"
+        return db.collection("app_config").document("games")
+            .snapshots()
+            .map { snap ->
+                if (!snap.exists()) GameConfigEntity()
+                else snap.toObject(GameConfigEntity::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                    ?: GameConfigEntity()
+            }
+            .catch { error ->
+                val firestoreError = generateSequence(error) { it.cause }
+                    .filterIsInstance<FirebaseFirestoreException>()
+                    .firstOrNull()
+                if (firestoreError == null && error is CancellationException) throw error
+                emit(GameConfigEntity())
+            }
+    }
+
+    suspend fun adminUpdateGameConfig(config: GameConfigEntity): Result<Unit> {
+        return try {
+            val uid = requireUserId()
+            val payload = mapOf(
+                "maintenanceMode" to config.maintenanceMode,
+                "disabledGames" to config.disabledGames.distinct().take(30),
+                "tickerMessage" to config.tickerMessage.trim().take(160),
+                "starterChips" to config.starterChips.coerceIn(100, 5000),
+                "refillChips" to config.refillChips.coerceIn(100, 2000),
+                "updatedBy" to uid,
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            db.collection("app_config").document("games").set(payload).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, "app_config/games")
+            Result.failure(e)
+        }
+    }
+
     fun observeProfile(userId: String): Flow<UserProfile?> {
         if (userId.isBlank()) return flowOf(null)
         val path = "users/$userId"
@@ -656,7 +697,9 @@ class CoinPayRepository(
             if (!isStarter && profile.coins >= 300) {
                 return Result.failure(IllegalStateException("Free refill unlocks when chips drop below 300."))
             }
-            val grant = if (isStarter) 1000 else 500
+            val cfgSnap = runCatching { db.collection("app_config").document("games").get().await() }.getOrNull()
+            val cfg = cfgSnap?.toObject(GameConfigEntity::class.java) ?: GameConfigEntity()
+            val grant = if (isStarter) cfg.starterChips.coerceIn(100, 5000) else cfg.refillChips.coerceIn(100, 2000)
             val title = if (isStarter) "Welcome Starter Chips (Free)" else "Free Practice Chip Refill"
 
             val batch = db.batch()

@@ -74,6 +74,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.BankAccountEntity
 import com.example.data.CoinPayRepository
+import com.example.data.GameConfigEntity
 import com.example.data.ShopPaymentEntity
 import com.example.data.UpiRedeemRequestEntity
 import com.example.data.UserProfile
@@ -90,10 +91,9 @@ private val ConsoleTextPrimary = Color(0xFFF3F4F6)
 private val ConsoleTextSecondary = Color(0xFF9CA3AF)
 
 private enum class AdminTab(val label: String, val icon: ImageVector) {
-    SHOP_PAYS("Requests", Icons.Default.SwapHoriz),
-    WITHDRAW("Withdraw", Icons.Default.AccountBalanceWallet),
-    USERS("Users", Icons.Default.People),
-    SETTINGS("Settings", Icons.Default.Settings)
+    GAMES("Games", Icons.Default.AddCircle),
+    USERS("Players", Icons.Default.People),
+    SETTINGS("Notices", Icons.Default.Campaign)
 }
 
 @Composable
@@ -101,6 +101,7 @@ fun AdminPanelScreen(
     uiState: CoinPayUiState,
     onBackToPlayer: () -> Unit,
     onAdjustUserCoins: (targetUserId: String, amount: Int, isGrant: Boolean, reason: String) -> Unit,
+    onUpdateGameConfig: (GameConfigEntity) -> Unit,
     onProcessShopPayment: (paymentId: String, approveCredit: Boolean, customRewardCoins: Int?, note: String) -> Unit,
     onProcessUpiRedeem: (redeemId: String, approvePaid: Boolean, note: String) -> Unit,
     onPublishAnnouncement: (title: String, message: String) -> Unit,
@@ -130,13 +131,13 @@ fun AdminPanelScreen(
                 ) {
                     Column {
                         Text(
-                            text = "COINPAY",
+                            text = "TEEN PATTI",
                             style = MaterialTheme.typography.titleMedium,
                             color = Color.White,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Admin Console",
+                            text = "Admin Control",
                             style = MaterialTheme.typography.labelSmall,
                             color = CoinGold
                         )
@@ -212,11 +213,7 @@ fun AdminPanelScreen(
                         },
                         label = {
                             Text(
-                                text = when {
-                                    tab == AdminTab.WITHDRAW && pendingWithdrawCount > 0 -> "UPI ($pendingWithdrawCount)"
-                                    tab == AdminTab.SHOP_PAYS && pendingShopCount > 0 -> "Req ($pendingShopCount)"
-                                    else -> tab.label
-                                },
+                                text = tab.label,
                                 style = MaterialTheme.typography.labelSmall,
                                 maxLines = 1
                             )
@@ -241,21 +238,14 @@ fun AdminPanelScreen(
                 .background(ConsoleBg)
         ) {
             when (AdminTab.entries[selectedTab]) {
-                AdminTab.SHOP_PAYS -> AdminShopPaymentsTab(
-                    payments = uiState.adminShopPayments,
-                    bankAccounts = uiState.adminBankAccounts,
-                    onOpenGiveCoins = { giveCoinsRequest = it },
-                    onProcess = onProcessShopPayment
-                )
-                AdminTab.WITHDRAW -> AdminWithdrawTab(
-                    requests = uiState.adminUpiRedeems,
-                    bankAccounts = uiState.adminBankAccounts,
-                    onProcess = onProcessUpiRedeem
+                AdminTab.GAMES -> AdminGamesControlTab(
+                    config = uiState.gameConfig,
+                    onSaveConfig = onUpdateGameConfig
                 )
                 AdminTab.USERS -> AdminUsersTab(
                     users = uiState.allUsersForAdmin,
                     bankAccounts = uiState.adminBankAccounts,
-                    title = "Manage Users",
+                    title = "Manage Players",
                     subtitle = "Total registered: ${uiState.allUsersForAdmin.size}",
                     onPickUser = { user, grant ->
                         adjustTargetUser = user

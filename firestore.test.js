@@ -487,4 +487,38 @@ test("Bank Account PII isolation & Admin-only Coin Awarding on Shop Payment / Re
   await assertSucceeds(approveBatch.commit());
 });
 
+test("Admin-only app_config/games control: players can read, only Admin can write", async () => {
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, { email: "alice@gmail.com", email_verified: true }).firestore();
+  const adminDb = testEnv.authenticatedContext(ADMIN_UID, { email: ADMIN_EMAIL, email_verified: true }).firestore();
+  const now = new Date(Date.now() - 1000);
+
+  const validConfig = {
+    maintenanceMode: false,
+    disabledGames: ["vip_table", "lucky_gems"],
+    tickerMessage: "Weekend Bonus Event Live!",
+    starterChips: 1500,
+    refillChips: 600,
+    updatedBy: ADMIN_UID,
+    updatedAt: now,
+  };
+
+  // Unauthenticated cannot read or write
+  await assertFails(unauthDb.collection("app_config").doc("games").get());
+  await assertFails(unauthDb.collection("app_config").doc("games").set(validConfig));
+
+  // Regular player cannot write
+  await assertFails(aliceDb.collection("app_config").doc("games").set({ ...validConfig, updatedBy: ALICE_UID }));
+
+  // Admin can write valid config
+  await assertSucceeds(adminDb.collection("app_config").doc("games").set(validConfig));
+
+  // Invalid bonus cap rejected even for Admin
+  await assertFails(adminDb.collection("app_config").doc("games").set({ ...validConfig, starterChips: 99999 }));
+
+  // Signed-in player CAN read live config
+  await assertSucceeds(aliceDb.collection("app_config").doc("games").get());
+});
+
+
 
