@@ -338,8 +338,7 @@ fun TeenPattiAuthenticatedApp(
     val snackbarHostState = remember { SnackbarHostState() }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
-    val isFullScreen = currentRoute == ROUTE_LOBBY ||
-        currentRoute == ROUTE_TABLE ||
+    val isFullScreen = currentRoute == ROUTE_TABLE ||
         currentRoute == ROUTE_SKY_FLIGHT ||
         currentRoute == ROUTE_HIGH_LOW ||
         currentRoute == ROUTE_ROYAL_SPIN ||
