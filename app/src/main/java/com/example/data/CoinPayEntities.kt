@@ -211,18 +211,13 @@ data class ManagedGameEntry(
 )
 
 val ManagedGamesCatalog: List<ManagedGameEntry> = listOf(
-    ManagedGameEntry("classic_patti", "Classic Teen Patti", "Teen Patti"),
-    ManagedGameEntry("joker_patti", "Joker Teen Patti", "Teen Patti"),
-    ManagedGameEntry("ak47_patti", "AK47 Teen Patti", "Teen Patti"),
-    ManagedGameEntry("muflis_patti", "Muflis (Lowball)", "Teen Patti"),
-    ManagedGameEntry("royal_table", "Royal Table (Boot 50)", "Teen Patti"),
-    ManagedGameEntry("vip_table", "VIP Crown (Boot 100)", "Teen Patti"),
+    ManagedGameEntry("teen_patti", "Teen Patti", "Classic / Joker / AK47 / Muflis"),
     ManagedGameEntry("andar_bahar", "Andar Bahar", "Card Duel"),
     ManagedGameEntry("dragon_tiger", "Dragon vs Tiger", "Card Duel"),
-    ManagedGameEntry("high_low", "High-Low Cards", "Card Duel"),
+    ManagedGameEntry("high_low", "High-Low Cards", "Card Game"),
     ManagedGameEntry("sky_flight", "Sky Flight", "Arcade"),
-    ManagedGameEntry("royal_spin", "Fortune Spin", "Arcade"),
-    ManagedGameEntry("lucky_gems", "Lucky Gems Slot", "Slots"),
+    ManagedGameEntry("royal_spin", "Fortune Spin", "Wheel"),
+    ManagedGameEntry("lucky_gems", "Lucky Gems", "Slot"),
     ManagedGameEntry("seven_up_down", "7 Up 7 Down", "Dice")
 )
 
