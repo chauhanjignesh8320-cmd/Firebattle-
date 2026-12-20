@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.AppNotificationEntity
 import com.example.data.BankAccountEntity
+import com.example.data.AdConfigEntity
 import com.example.data.CoinPayRepository
 import com.example.data.CoinTransactionEntity
 import com.example.data.CoinTransferEntity
@@ -53,7 +54,8 @@ data class CoinPayUiState(
     val adminTransfers: List<CoinTransferEntity> = emptyList(),
     val adminShopPayments: List<ShopPaymentEntity> = emptyList(),
     val adminBankAccounts: Map<String, BankAccountEntity> = emptyMap(),
-    val gameConfig: GameConfigEntity = GameConfigEntity()
+    val gameConfig: GameConfigEntity = GameConfigEntity(),
+    val adConfig: AdConfigEntity = AdConfigEntity()
 ) {
     val hasBankAccount: Boolean
         get() = bankAccount != null && bankAccount.accountNumber.isNotBlank()
@@ -153,8 +155,9 @@ class CoinPayViewModel(
         userDataFlow,
         networkDataFlow,
         adminDataFlow,
-        repository.observeGameConfig(currentUserId)
-    ) { user, net, admin, gameConfig ->
+        repository.observeGameConfig(currentUserId),
+        repository.observeAdConfig(currentUserId)
+    ) { user, net, admin, gameConfig, adConfig ->
         CoinPayUiState(
             isLoading = user.profile == null,
             errorMessage = null,
@@ -173,7 +176,8 @@ class CoinPayViewModel(
             adminTransfers = admin.transfers,
             adminShopPayments = admin.shopPayments,
             adminBankAccounts = admin.bankAccounts,
-            gameConfig = gameConfig
+            gameConfig = gameConfig,
+            adConfig = adConfig
         )
     }.catch { error ->
         val firestoreError = generateSequence(error) { it.cause }
@@ -361,6 +365,24 @@ class CoinPayViewModel(
         }
     }
 
+    fun claimRewardedAdBonus() {
+        viewModelScope.launch {
+            repository.claimRewardedAdBonus()
+                .onSuccess { grant ->
+                    _snackbarEvents.emit("Ad Reward! +$grant Free Chips added!")
+                }
+                .onFailure { err ->
+                    _snackbarEvents.emit(err.message ?: "Could not add ad reward chips")
+                }
+        }
+    }
+
+    fun showAdMessage(message: String) {
+        viewModelScope.launch {
+            _snackbarEvents.emit(message)
+        }
+    }
+
     fun recordTeenPattiResult(netDelta: Int, summaryTitle: String) {
         if (netDelta == 0) return
         viewModelScope.launch {
@@ -468,6 +490,14 @@ class CoinPayViewModel(
             repository.adminUpdateGameConfig(config)
                 .onSuccess { _snackbarEvents.emit("Live game settings saved!") }
                 .onFailure { err -> _snackbarEvents.emit(err.message ?: "Failed to save game settings") }
+        }
+    }
+
+    fun adminUpdateAdConfig(config: AdConfigEntity) {
+        viewModelScope.launch {
+            repository.adminUpdateAdConfig(config)
+                .onSuccess { _snackbarEvents.emit("Live AdMob settings saved!") }
+                .onFailure { err -> _snackbarEvents.emit(err.message ?: "Failed to save AdMob settings") }
         }
     }
 

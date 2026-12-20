@@ -221,3 +221,35 @@ val ManagedGamesCatalog: List<ManagedGameEntry> = listOf(
     ManagedGameEntry("seven_up_down", "7 Up 7 Down", "Dice")
 )
 
+@Keep
+@IgnoreExtraProperties
+data class AdConfigEntity(
+    @DocumentId val id: String = "ads",
+    val adsEnabled: Boolean = true,
+    val bannerEnabled: Boolean = true,
+    val interstitialEnabled: Boolean = true,
+    val rewardedEnabled: Boolean = true,
+    val bannerAdUnitId: String = DEFAULT_TEST_BANNER_ID,
+    val interstitialAdUnitId: String = DEFAULT_TEST_INTERSTITIAL_ID,
+    val rewardedAdUnitId: String = DEFAULT_TEST_REWARDED_ID,
+    val rewardChipsPerAd: Int = 250,
+    val interstitialEveryRounds: Int = 3,
+    val updatedBy: String = "",
+    @ServerTimestamp val updatedAt: Timestamp? = null
+) {
+    val effectiveBannerId: String get() = bannerAdUnitId.trim().ifBlank { DEFAULT_TEST_BANNER_ID }
+    val effectiveInterstitialId: String get() = interstitialAdUnitId.trim().ifBlank { DEFAULT_TEST_INTERSTITIAL_ID }
+    val effectiveRewardedId: String get() = rewardedAdUnitId.trim().ifBlank { DEFAULT_TEST_REWARDED_ID }
+    val isUsingLiveIds: Boolean
+        get() = effectiveBannerId != DEFAULT_TEST_BANNER_ID ||
+            effectiveInterstitialId != DEFAULT_TEST_INTERSTITIAL_ID ||
+            effectiveRewardedId != DEFAULT_TEST_REWARDED_ID
+
+    companion object {
+        const val DEFAULT_TEST_BANNER_ID = "ca-app-pub-3940256099942544/6300978111"
+        const val DEFAULT_TEST_INTERSTITIAL_ID = "ca-app-pub-3940256099942544/1033173712"
+        const val DEFAULT_TEST_REWARDED_ID = "ca-app-pub-3940256099942544/5224354917"
+    }
+}
+
+

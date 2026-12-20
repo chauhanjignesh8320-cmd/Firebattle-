@@ -30,6 +30,7 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.AddCircle
+import androidx.compose.material.icons.filled.AttachMoney
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -72,6 +73,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.data.AdConfigEntity
 import com.example.data.BankAccountEntity
 import com.example.data.CoinPayRepository
 import com.example.data.GameConfigEntity
@@ -92,6 +94,7 @@ private val ConsoleTextSecondary = Color(0xFF9CA3AF)
 
 private enum class AdminTab(val label: String, val icon: ImageVector) {
     GAMES("Games", Icons.Default.AddCircle),
+    ADS("Ads", Icons.Default.AttachMoney),
     USERS("Players", Icons.Default.People),
     SETTINGS("Notices", Icons.Default.Campaign)
 }
@@ -102,6 +105,7 @@ fun AdminPanelScreen(
     onBackToPlayer: () -> Unit,
     onAdjustUserCoins: (targetUserId: String, amount: Int, isGrant: Boolean, reason: String) -> Unit,
     onUpdateGameConfig: (GameConfigEntity) -> Unit,
+    onUpdateAdConfig: (AdConfigEntity) -> Unit,
     onProcessShopPayment: (paymentId: String, approveCredit: Boolean, customRewardCoins: Int?, note: String) -> Unit,
     onProcessUpiRedeem: (redeemId: String, approvePaid: Boolean, note: String) -> Unit,
     onPublishAnnouncement: (title: String, message: String) -> Unit,
@@ -241,6 +245,10 @@ fun AdminPanelScreen(
                 AdminTab.GAMES -> AdminGamesControlTab(
                     config = uiState.gameConfig,
                     onSaveConfig = onUpdateGameConfig
+                )
+                AdminTab.ADS -> AdminAdsControlTab(
+                    config = uiState.adConfig,
+                    onSaveConfig = onUpdateAdConfig
                 )
                 AdminTab.USERS -> AdminUsersTab(
                     users = uiState.allUsersForAdmin,

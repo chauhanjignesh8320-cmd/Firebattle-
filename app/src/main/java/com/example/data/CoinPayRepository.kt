@@ -104,6 +104,90 @@ class CoinPayRepository(
         }
     }
 
+    fun observeAdConfig(userId: String): Flow<AdConfigEntity> {
+        if (userId.isBlank()) return flowOf(AdConfigEntity())
+        return db.collection("app_config").document("ads")
+            .snapshots()
+            .map { snap ->
+                if (!snap.exists()) AdConfigEntity()
+                else snap.toObject(AdConfigEntity::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                    ?: AdConfigEntity()
+            }
+            .catch { error ->
+                val firestoreError = generateSequence(error) { it.cause }
+                    .filterIsInstance<FirebaseFirestoreException>()
+                    .firstOrNull()
+                if (firestoreError == null && error is CancellationException) throw error
+                emit(AdConfigEntity())
+            }
+    }
+
+    suspend fun adminUpdateAdConfig(config: AdConfigEntity): Result<Unit> {
+        return try {
+            val uid = requireUserId()
+            val payload = mapOf(
+                "adsEnabled" to config.adsEnabled,
+                "bannerEnabled" to config.bannerEnabled,
+                "interstitialEnabled" to config.interstitialEnabled,
+                "rewardedEnabled" to config.rewardedEnabled,
+                "bannerAdUnitId" to config.bannerAdUnitId.trim().take(100),
+                "interstitialAdUnitId" to config.interstitialAdUnitId.trim().take(100),
+                "rewardedAdUnitId" to config.rewardedAdUnitId.trim().take(100),
+                "rewardChipsPerAd" to config.rewardChipsPerAd.coerceIn(50, 2000),
+                "interstitialEveryRounds" to config.interstitialEveryRounds.coerceIn(1, 20),
+                "updatedBy" to uid,
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            db.collection("app_config").document("ads").set(payload).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, "app_config/ads")
+            Result.failure(e)
+        }
+    }
+
+    suspend fun claimRewardedAdBonus(): Result<Int> {
+        return try {
+            val uid = requireUserId()
+            val userRef = db.collection("users").document(uid)
+            val profile = userRef.get().await().toObject(UserProfile::class.java)
+                ?: return Result.failure(IllegalStateException("Profile missing"))
+
+            val cfgSnap = runCatching { db.collection("app_config").document("ads").get().await() }.getOrNull()
+            val cfg = cfgSnap?.toObject(AdConfigEntity::class.java) ?: AdConfigEntity()
+            val grant = cfg.rewardChipsPerAd.coerceIn(50, 2000)
+
+            val batch = db.batch()
+            batch.update(
+                userRef,
+                mapOf(
+                    "coins" to (profile.coins + grant).coerceAtMost(10_000_000),
+                    "totalCoinsEarned" to (profile.totalCoinsEarned + grant).coerceAtMost(10_000_000),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            )
+            batch.set(
+                userRef.collection("transactions").document(),
+                mapOf(
+                    "userId" to uid,
+                    "title" to "Video Ad Reward Bonus",
+                    "amount" to grant,
+                    "earn" to true,
+                    "createdAt" to FieldValue.serverTimestamp()
+                )
+            )
+            batch.commit().await()
+            Result.success(grant)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, "users/${auth.currentUser?.uid ?: "unknown"}")
+            Result.failure(e)
+        }
+    }
+
     fun observeProfile(userId: String): Flow<UserProfile?> {
         if (userId.isBlank()) return flowOf(null)
         val path = "users/$userId"

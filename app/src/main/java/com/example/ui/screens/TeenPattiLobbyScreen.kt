@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -63,6 +64,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.R
+import com.example.ads.AdMobBannerStrip
 import com.example.game.GameMode
 import com.example.game.TableTier
 import com.example.ui.CoinPayUiState
@@ -207,6 +209,8 @@ fun TeenPattiLobbyScreen(
     onOpenLuckyGems: () -> Unit,
     onClaimStarterOrRefill: () -> Unit,
     onClaimDailyBonus: () -> Unit,
+    onWatchRewardedAd: () -> Unit = {},
+    isRewardedAdReady: Boolean = false,
     onOpenRewards: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenProfile: () -> Unit,
@@ -419,6 +423,67 @@ fun TeenPattiLobbyScreen(
                     }
                 }
 
+                // 3. Watch Video Ad for Free Chips (Real Google AdMob Rewarded Ad)
+                if (uiState.adConfig.adsEnabled && uiState.adConfig.rewardedEnabled) {
+                    item {
+                        Surface(
+                            color = Color(0xFF1F2D27),
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.2.dp, RoyalGold.copy(alpha = 0.85f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable { onWatchRewardedAd() }
+                                .testTag("lobby_watch_ad_btn")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.PlayCircle,
+                                        contentDescription = "Watch video ad",
+                                        tint = RoyalGoldBright,
+                                        modifier = Modifier.size(28.dp)
+                                    )
+                                    Spacer(Modifier.width(10.dp))
+                                    Column {
+                                        Text(
+                                            text = "Watch Ad • +${uiState.adConfig.rewardChipsPerAd} Free Chips",
+                                            color = RoyalGoldBright,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            fontSize = 14.sp,
+                                            maxLines = 1
+                                        )
+                                        Text(
+                                            text = if (isRewardedAdReady) "Video ready • Tap to earn bonus chips" else "Loading video ad...",
+                                            color = TextOnFeltMuted,
+                                            fontSize = 11.sp
+                                        )
+                                    }
+                                }
+                                Surface(
+                                    color = RoyalGold,
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Text(
+                                        text = if (isRewardedAdReady) "WATCH" else "LOAD",
+                                        color = TextOnGold,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 11.sp,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // 4. Clean Unique-Artwork Game Cards Grid (8 Original Games)
                 items(rows, key = { row -> row.joinToString("-") { it.id } }) { rowCards ->
                     Row(
@@ -438,6 +503,16 @@ fun TeenPattiLobbyScreen(
                         repeat(columns - rowCards.size) {
                             Spacer(modifier = Modifier.weight(1f))
                         }
+                    }
+                }
+
+                if (uiState.adConfig.adsEnabled && uiState.adConfig.bannerEnabled) {
+                    item {
+                        AdMobBannerStrip(
+                            adUnitId = uiState.adConfig.effectiveBannerId,
+                            enabled = true,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
                     }
                 }
 

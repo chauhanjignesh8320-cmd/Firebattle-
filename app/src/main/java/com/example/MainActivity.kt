@@ -78,6 +78,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.example.ads.AdMobManager
+import com.example.ads.findActivity
 import com.example.data.ADMIN_EMAIL
 import com.example.data.CoinPayRepository
 import com.example.data.signOutFromFirebase
@@ -333,6 +335,22 @@ fun TeenPattiAuthenticatedApp(
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val tableState by gameController.state.collectAsStateWithLifecycle()
+    val adMobManager = remember { AdMobManager() }
+    val isRewardedAdReady by adMobManager.isRewardedReady.collectAsStateWithLifecycle()
+    val activity = remember(context) { context.findActivity() }
+
+    LaunchedEffect(uiState.adConfig) {
+        adMobManager.syncAndPreload(context, uiState.adConfig)
+    }
+
+    val watchRewardedAd: () -> Unit = {
+        adMobManager.showRewarded(
+            activity = activity,
+            adConfig = uiState.adConfig,
+            onRewardEarned = { viewModel.claimRewardedAdBonus() },
+            onUnavailable = { msg -> viewModel.showAdMessage(msg) }
+        )
+    }
 
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -393,6 +411,11 @@ fun TeenPattiAuthenticatedApp(
         } else {
             showAdminRestrictedDialog = true
         }
+    }
+
+    val exitGameToLobby: () -> Unit = {
+        navController.popBackStack()
+        adMobManager.onGameExit(activity, uiState.adConfig)
     }
 
     BoxWithConstraints(
@@ -510,6 +533,8 @@ fun TeenPattiAuthenticatedApp(
                             onOpenLuckyGems = { navController.navigate(ROUTE_LUCKY_GEMS) },
                             onClaimStarterOrRefill = viewModel::claimFreeChipRefill,
                             onClaimDailyBonus = viewModel::claimDailyBonus,
+                            onWatchRewardedAd = watchRewardedAd,
+                            isRewardedAdReady = isRewardedAdReady,
                             onOpenRewards = { navigateTopLevel(ROUTE_REWARDS) },
                             onOpenHistory = { navigateTopLevel(ROUTE_HISTORY) },
                             onOpenProfile = { navigateTopLevel(ROUTE_PROFILE) },
@@ -519,7 +544,7 @@ fun TeenPattiAuthenticatedApp(
                     composable(ROUTE_ANDAR_BAHAR) {
                         AndarBaharGameScreen(
                             availableChips = uiState.profile.coins,
-                            onBack = { navController.popBackStack() },
+                            onBack = exitGameToLobby,
                             onSettleResult = viewModel::recordTeenPattiResult,
                             onClaimRefill = viewModel::claimFreeChipRefill
                         )
@@ -527,7 +552,7 @@ fun TeenPattiAuthenticatedApp(
                     composable(ROUTE_DRAGON_TIGER) {
                         DragonTigerGameScreen(
                             availableChips = uiState.profile.coins,
-                            onBack = { navController.popBackStack() },
+                            onBack = exitGameToLobby,
                             onSettleResult = viewModel::recordTeenPattiResult,
                             onClaimRefill = viewModel::claimFreeChipRefill
                         )
@@ -535,7 +560,7 @@ fun TeenPattiAuthenticatedApp(
                     composable(ROUTE_SEVEN_UP_DOWN) {
                         SevenUpDownGameScreen(
                             availableChips = uiState.profile.coins,
-                            onBack = { navController.popBackStack() },
+                            onBack = exitGameToLobby,
                             onSettleResult = viewModel::recordTeenPattiResult,
                             onClaimRefill = viewModel::claimFreeChipRefill
                         )
@@ -543,7 +568,7 @@ fun TeenPattiAuthenticatedApp(
                     composable(ROUTE_LUCKY_GEMS) {
                         LuckyGemsSlotScreen(
                             availableChips = uiState.profile.coins,
-                            onBack = { navController.popBackStack() },
+                            onBack = exitGameToLobby,
                             onSettleResult = viewModel::recordTeenPattiResult,
                             onClaimRefill = viewModel::claimFreeChipRefill
                         )
@@ -551,7 +576,7 @@ fun TeenPattiAuthenticatedApp(
                     composable(ROUTE_SKY_FLIGHT) {
                         SkyFlightGameScreen(
                             availableChips = uiState.profile.coins,
-                            onBack = { navController.popBackStack() },
+                            onBack = exitGameToLobby,
                             onSettleResult = viewModel::recordTeenPattiResult,
                             onClaimRefill = viewModel::claimFreeChipRefill
                         )
@@ -559,7 +584,7 @@ fun TeenPattiAuthenticatedApp(
                     composable(ROUTE_HIGH_LOW) {
                         HighLowGameScreen(
                             availableChips = uiState.profile.coins,
-                            onBack = { navController.popBackStack() },
+                            onBack = exitGameToLobby,
                             onSettleResult = viewModel::recordTeenPattiResult,
                             onClaimRefill = viewModel::claimFreeChipRefill
                         )
@@ -567,7 +592,7 @@ fun TeenPattiAuthenticatedApp(
                     composable(ROUTE_ROYAL_SPIN) {
                         RoyalSpinGameScreen(
                             availableChips = uiState.profile.coins,
-                            onBack = { navController.popBackStack() },
+                            onBack = exitGameToLobby,
                             onSettleResult = viewModel::recordTeenPattiResult,
                             onClaimRefill = viewModel::claimFreeChipRefill
                         )
@@ -578,7 +603,7 @@ fun TeenPattiAuthenticatedApp(
                             availableChips = uiState.profile.coins,
                             onExit = {
                                 gameController.forfeitIfActive()
-                                navController.popBackStack()
+                                exitGameToLobby()
                             },
                             onPack = gameController::humanPack,
                             onSeeCards = gameController::humanSeeCards,
@@ -603,6 +628,8 @@ fun TeenPattiAuthenticatedApp(
                             initialInviteCode = prefillInviteCode,
                             onClaimDailyBonus = viewModel::claimDailyBonus,
                             onClaimFreeRefill = viewModel::claimFreeChipRefill,
+                            onWatchRewardedAd = watchRewardedAd,
+                            isRewardedAdReady = isRewardedAdReady,
                             onRedeemReferral = { input ->
                                 prefillInviteCode = null
                                 viewModel.claimReferralBonus(input)
@@ -630,6 +657,7 @@ fun TeenPattiAuthenticatedApp(
                             onBackToPlayer = { navController.popBackStack() },
                             onAdjustUserCoins = viewModel::adminAdjustUserCoins,
                             onUpdateGameConfig = viewModel::adminUpdateGameConfig,
+                            onUpdateAdConfig = viewModel::adminUpdateAdConfig,
                             onProcessShopPayment = viewModel::adminProcessShopPayment,
                             onProcessUpiRedeem = viewModel::adminProcessUpiRedeem,
                             onPublishAnnouncement = viewModel::adminPublishAnnouncement,

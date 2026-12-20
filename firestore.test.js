@@ -520,5 +520,32 @@ test("Admin-only app_config/games control: players can read, only Admin can writ
   await assertSucceeds(aliceDb.collection("app_config").doc("games").get());
 });
 
+test("Admin-only app_config/ads control: players can read, only Admin can write", async () => {
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, { email: "alice@gmail.com", email_verified: true }).firestore();
+  const adminDb = testEnv.authenticatedContext(ADMIN_UID, { email: ADMIN_EMAIL, email_verified: true }).firestore();
+  const now = new Date(Date.now() - 1000);
+
+  const validAdConfig = {
+    adsEnabled: true,
+    bannerEnabled: true,
+    interstitialEnabled: true,
+    rewardedEnabled: true,
+    bannerAdUnitId: "ca-app-pub-3940256099942544/6300978111",
+    interstitialAdUnitId: "ca-app-pub-3940256099942544/1033173712",
+    rewardedAdUnitId: "ca-app-pub-3940256099942544/5224354917",
+    rewardChipsPerAd: 250,
+    interstitialEveryRounds: 3,
+    updatedBy: ADMIN_UID,
+    updatedAt: now,
+  };
+
+  await assertFails(unauthDb.collection("app_config").doc("ads").get());
+  await assertFails(aliceDb.collection("app_config").doc("ads").set({ ...validAdConfig, updatedBy: ALICE_UID }));
+  await assertFails(adminDb.collection("app_config").doc("ads").set({ ...validAdConfig, rewardChipsPerAd: 99999 }));
+  await assertSucceeds(adminDb.collection("app_config").doc("ads").set(validAdConfig));
+  await assertSucceeds(aliceDb.collection("app_config").doc("ads").get());
+});
+
 
 

@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.GroupAdd
+import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
@@ -45,6 +46,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ads.AdMobBannerStrip
 import com.example.ui.CoinPayUiState
 import com.example.ui.theme.ActionEmerald
 import com.example.ui.theme.FeltBorder
@@ -64,6 +66,8 @@ fun TeenPattiRewardsScreen(
     initialInviteCode: String? = null,
     onClaimDailyBonus: () -> Unit,
     onClaimFreeRefill: () -> Unit,
+    onWatchRewardedAd: () -> Unit = {},
+    isRewardedAdReady: Boolean = false,
     onRedeemReferral: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -96,6 +100,85 @@ fun TeenPattiRewardsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = TextOnFeltMuted
                     )
+                }
+            }
+
+            // Watch Video Ad Card (Real Google AdMob Rewarded Ad)
+            if (uiState.adConfig.adsEnabled && uiState.adConfig.rewardedEnabled) {
+                item {
+                    Surface(
+                        color = FeltSurface,
+                        shape = RoundedCornerShape(18.dp),
+                        border = BorderStroke(1.5.dp, RoyalGold),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.PlayCircle,
+                                        contentDescription = null,
+                                        tint = RoyalGoldBright,
+                                        modifier = Modifier.size(28.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Column {
+                                        Text(
+                                            text = "Watch Video Ad",
+                                            fontWeight = FontWeight.Bold,
+                                            color = TextOnFelt,
+                                            fontSize = 16.sp
+                                        )
+                                        Text(
+                                            text = if (isRewardedAdReady) "Watch one short ad to earn bonus chips" else "Preparing video ad...",
+                                            color = TextOnFeltMuted,
+                                            fontSize = 12.sp
+                                        )
+                                    }
+                                }
+                                Surface(
+                                    color = RoyalGoldSoft,
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = BorderStroke(1.dp, RoyalGold)
+                                ) {
+                                    Text(
+                                        text = "+${uiState.adConfig.rewardChipsPerAd} Chips",
+                                        color = RoyalGoldBright,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 12.sp,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                    )
+                                }
+                            }
+                            Button(
+                                onClick = onWatchRewardedAd,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = RoyalGold,
+                                    contentColor = TextOnGold
+                                ),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("rewards_watch_ad_button")
+                            ) {
+                                Text(
+                                    text = if (isRewardedAdReady) "Watch Ad • Earn +${uiState.adConfig.rewardChipsPerAd} Chips" else "Load & Watch Video Ad",
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
@@ -382,6 +465,16 @@ fun TeenPattiRewardsScreen(
                             )
                         }
                     }
+                }
+            }
+
+            if (uiState.adConfig.adsEnabled && uiState.adConfig.bannerEnabled) {
+                item {
+                    AdMobBannerStrip(
+                        adUnitId = uiState.adConfig.effectiveBannerId,
+                        enabled = true,
+                        modifier = Modifier.padding(vertical = 4.dp)
+                    )
                 }
             }
         }
