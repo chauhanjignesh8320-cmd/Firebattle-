@@ -105,7 +105,8 @@ fun ReferScreen(
         }
     }
 
-    val referralCode = uiState.profile.referralCode.ifBlank { "PAY-000000" }
+    val referralCode = uiState.profile.referralCode.trim()
+    val hasReferralCode = referralCode.isNotBlank()
     val redeemableInr = CoinPayRepository.formatInrFromCoins(uiState.profile.coins)
 
     Column(
@@ -413,7 +414,9 @@ fun ReferScreen(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(24.dp))
-                            .clickable { copyToClipboard(context, "Referral Code", referralCode) }
+                            .clickable(enabled = hasReferralCode) {
+                                copyToClipboard(context, "Referral Code", referralCode)
+                            }
                             .padding(horizontal = 2.dp, vertical = 2.dp)
                             .testTag("copy_referral_code_pill"),
                         contentAlignment = Alignment.Center
@@ -429,7 +432,7 @@ fun ReferScreen(
                             )
                         }
                         Text(
-                            text = referralCode,
+                            text = if (hasReferralCode) referralCode else "Loading...",
                             style = MaterialTheme.typography.titleMedium,
                             color = BeeTeal,
                             fontWeight = FontWeight.Bold,
@@ -442,7 +445,9 @@ fun ReferScreen(
                         modifier = Modifier
                             .size(48.dp)
                             .clip(CircleShape)
-                            .clickable { copyToClipboard(context, "Referral Link", uiState.referralLink) }
+                            .clickable(enabled = hasReferralCode) {
+                                copyToClipboard(context, "Referral Link", uiState.referralLink)
+                            }
                             .testTag("copy_referral_link_btn"),
                         contentAlignment = Alignment.Center
                     ) {
@@ -473,6 +478,7 @@ fun ReferScreen(
                         }
                         context.startActivity(Intent.createChooser(shareIntent, "Share the invite"))
                     },
+                    enabled = hasReferralCode,
                     shape = RoundedCornerShape(28.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = BeeYellow,

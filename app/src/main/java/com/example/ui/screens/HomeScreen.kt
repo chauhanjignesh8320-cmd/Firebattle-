@@ -82,18 +82,14 @@ import com.example.ui.theme.SurfaceWhite
 @Composable
 fun HomeScreen(
     uiState: CoinPayUiState,
-    onPayFriend: (handleSlug: String?) -> Unit,
     onScanShopQr: () -> Unit,
     onOpenBank: () -> Unit,
     onOpenRecharge: () -> Unit,
-    onOpenMyQr: () -> Unit,
     onOpenWallet: () -> Unit,
     onOpenRewards: () -> Unit,
     onOpenScratchRewards: () -> Unit,
     onOpenHistory: () -> Unit,
-    onOpenAdmin: () -> Unit,
-    onClaimDailyBonus: () -> Unit,
-    onMarkNotificationsRead: () -> Unit
+    onOpenAdmin: () -> Unit
 ) {
     var showHelpDialog by remember { mutableStateOf(false) }
 
@@ -511,7 +507,7 @@ fun HomeScreen(
                             )
                             SimpleGridTile(
                                 icon = Icons.Default.CardGiftcard,
-                                label = if (uiState.canClaimDailyBonus) "Scratch\nReady!" else "My\nRewards",
+                                label = if (uiState.canClaimDailyBonus) "Daily\nBonus!" else "My\nRewards",
                                 bgColor = BeeYellowSoft,
                                 testTag = "home_service_rewards",
                                 onClick = onOpenScratchRewards,

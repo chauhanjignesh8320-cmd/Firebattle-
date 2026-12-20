@@ -501,18 +501,13 @@ fun CoinPayAuthenticatedApp(
                     composable(ROUTE_HOME) {
                         HomeScreen(
                             uiState = uiState,
-                            onPayFriend = {
-                                payInitialTab = 0
-                                autoLaunchScanner = false
-                                navigateTopLevel(ROUTE_PAY)
-                            },
                             onScanShopQr = {
                                 payInitialTab = 0
                                 autoLaunchScanner = true
                                 navigateTopLevel(ROUTE_PAY)
                             },
                             onOpenBank = {
-                                accountInitialPage = 0
+                                accountInitialPage = if (uiState.hasBankAccount) 0 else 1
                                 navController.navigate(ROUTE_ACCOUNT)
                             },
                             onOpenRecharge = {
@@ -520,17 +515,11 @@ fun CoinPayAuthenticatedApp(
                                 autoLaunchScanner = false
                                 navigateTopLevel(ROUTE_PAY)
                             },
-                            onOpenMyQr = {
-                                accountInitialPage = 0
-                                navController.navigate(ROUTE_ACCOUNT)
-                            },
                             onOpenWallet = { navController.navigate(ROUTE_WALLET) },
                             onOpenRewards = { navigateTopLevel(ROUTE_REWARDS) },
                             onOpenScratchRewards = { navController.navigate(ROUTE_SCRATCH_REWARDS) },
                             onOpenHistory = { navigateTopLevel(ROUTE_HISTORY) },
-                            onOpenAdmin = openAdminOrNotice,
-                            onClaimDailyBonus = viewModel::claimDailyBonus,
-                            onMarkNotificationsRead = viewModel::markNotificationsRead
+                            onOpenAdmin = openAdminOrNotice
                         )
                     }
                     composable(ROUTE_REWARDS) {
@@ -563,7 +552,10 @@ fun CoinPayAuthenticatedApp(
                             isProcessing = isSendingCoins,
                             lastShopPaymentResult = lastShopPaymentResult,
                             onClearAutoLaunchScanner = { autoLaunchScanner = false },
-                            onSaveBankAccount = viewModel::saveBankAccount,
+                            onOpenBankAccount = {
+                                accountInitialPage = if (uiState.hasBankAccount) 0 else 1
+                                navController.navigate(ROUTE_ACCOUNT)
+                            },
                             onRecordShopPayment = viewModel::recordShopPayment,
                             onDismissShopPaymentResult = viewModel::clearLastShopPaymentResult
                         )
@@ -576,7 +568,7 @@ fun CoinPayAuthenticatedApp(
                             uiState = uiState,
                             onOpenWallet = { navController.navigate(ROUTE_WALLET) },
                             onOpenMyQr = {
-                                accountInitialPage = 0
+                                accountInitialPage = if (uiState.hasBankAccount) 0 else 1
                                 navController.navigate(ROUTE_ACCOUNT)
                             },
                             onOpenAdmin = openAdminOrNotice,

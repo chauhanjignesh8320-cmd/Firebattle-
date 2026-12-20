@@ -113,15 +113,7 @@ fun PayScreen(
     isProcessing: Boolean,
     lastShopPaymentResult: ShopPaymentRecordResult?,
     onClearAutoLaunchScanner: () -> Unit,
-    onSaveBankAccount: (
-        accountHolderName: String,
-        bankName: String,
-        accountNumber: String,
-        ifscCode: String,
-        upiId: String,
-        phoneNumber: String,
-        onSaved: () -> Unit
-    ) -> Unit,
+    onOpenBankAccount: () -> Unit,
     onRecordShopPayment: (
         shopName: String,
         shopUpiId: String,
@@ -135,19 +127,19 @@ fun PayScreen(
     onDismissShopPaymentResult: () -> Unit
 ) {
     val context = LocalContext.current
-    var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 2)) }
+    var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 1)) }
     var showScannerDialog by remember { mutableStateOf(false) }
 
     // Shop Pay fields
     var shopUpiId by remember { mutableStateOf("") }
     var shopName by remember { mutableStateOf("") }
-    var amountInput by remember { mutableStateOf("100") }
+    var amountInput by remember { mutableStateOf("") }
 
     // Recharge fields
     var rechargeCategory by remember { mutableStateOf("Mobile") }
     var rechargeOperator by remember { mutableStateOf("Jio") }
     var rechargeNumber by remember { mutableStateOf("") }
-    var rechargeAmountInput by remember { mutableStateOf("299") }
+    var rechargeAmountInput by remember { mutableStateOf("") }
     var rechargeUtrInput by remember { mutableStateOf("") }
     var rechargeBillerUpi by remember { mutableStateOf("") }
 
@@ -219,7 +211,6 @@ fun PayScreen(
                     Text(
                         text = when (selectedTab) {
                             1 -> "Recharge & Earn Coins"
-                            2 -> "My Bank Account"
                             else -> "Shop Pay & Earn Coins"
                         },
                         style = MaterialTheme.typography.headlineMedium,
@@ -258,29 +249,12 @@ fun PayScreen(
                                     .testTag("pay_tab_recharge"),
                                 onClick = { selectedTab = 1 }
                             )
-                            PaySegmentTab(
-                                title = if (uiState.hasBankAccount) "Bank ✓" else "My Bank",
-                                selected = selectedTab == 2,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("pay_tab_bank"),
-                                onClick = { selectedTab = 2 }
-                            )
                         }
                     }
                 }
             }
 
-            if (selectedTab == 2) {
-                item {
-                    BankAccountCardContent(
-                        bankAccount = uiState.bankAccount,
-                        isProcessing = isProcessing,
-                        onSaveBankAccount = onSaveBankAccount,
-                        onLinkedSuccess = { /* Stay on card so user sees green Linked badge */ }
-                    )
-                }
-            } else {
+            run {
                 // Bank Account Required Gate Banner or Linked Chip
                 item {
                     if (!uiState.hasBankAccount) {
@@ -326,7 +300,7 @@ fun PayScreen(
                                 }
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Button(
-                                    onClick = { selectedTab = 2 },
+                                    onClick = onOpenBankAccount,
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = NaviPlum,
                                         contentColor = Color.White
@@ -349,7 +323,7 @@ fun PayScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(14.dp))
-                                .clickable { selectedTab = 2 }
+                                .clickable(onClick = onOpenBankAccount)
                                 .testTag("linked_bank_banner")
                         ) {
                             Row(
@@ -453,7 +427,7 @@ fun PayScreen(
                                     value = shopUpiId,
                                     onValueChange = { shopUpiId = it },
                                     label = { Text("Shopkeeper UPI ID") },
-                                    placeholder = { Text("kirana@okicici or 9876543210@ybl") },
+                                    placeholder = { Text("Enter shop UPI ID") },
                                     leadingIcon = {
                                         Icon(
                                             imageVector = Icons.Default.Storefront,
@@ -471,7 +445,7 @@ fun PayScreen(
                                     value = shopName,
                                     onValueChange = { if (it.length <= 60) shopName = it },
                                     label = { Text("Shop Name (auto-filled from QR)") },
-                                    placeholder = { Text("Shree Ganesh Kirana") },
+                                    placeholder = { Text("Enter shop name") },
                                     singleLine = true,
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -523,7 +497,7 @@ fun PayScreen(
                                 Button(
                                     onClick = {
                                         if (!uiState.hasBankAccount) {
-                                            selectedTab = 2
+                                            onOpenBankAccount()
                                             Toast.makeText(context, "Please add your Bank Account first", Toast.LENGTH_SHORT).show()
                                             return@Button
                                         }
@@ -722,7 +696,7 @@ fun PayScreen(
                                     value = rechargeUtrInput,
                                     onValueChange = { if (it.length <= 64) rechargeUtrInput = it },
                                     label = { Text("UTR / Recharge Ref No. (recommended)") },
-                                    placeholder = { Text("e.g. 435612349876") },
+                                    placeholder = { Text("12-digit reference number") },
                                     singleLine = true,
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -733,7 +707,7 @@ fun PayScreen(
                                     value = rechargeBillerUpi,
                                     onValueChange = { if (it.length <= 64) rechargeBillerUpi = it },
                                     label = { Text("Biller UPI ID (optional, for UPI launch)") },
-                                    placeholder = { Text("optional@upi") },
+                                    placeholder = { Text("Enter biller UPI ID") },
                                     singleLine = true,
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -748,7 +722,7 @@ fun PayScreen(
                                 Button(
                                     onClick = {
                                         if (!uiState.hasBankAccount) {
-                                            selectedTab = 2
+                                            onOpenBankAccount()
                                             Toast.makeText(context, "Please add your Bank Account first", Toast.LENGTH_SHORT).show()
                                             return@Button
                                         }
@@ -923,7 +897,7 @@ fun PayScreen(
                         value = utrInput,
                         onValueChange = { if (it.length <= 64) utrInput = it },
                         label = { Text("UTR / UPI Ref No. (optional)") },
-                        placeholder = { Text("e.g. 435612349876") },
+                        placeholder = { Text("12-digit reference number") },
                         singleLine = true,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1022,8 +996,9 @@ fun PayScreen(
                     onClick = {
                         shopUpiId = ""
                         shopName = ""
-                        amountInput = "100"
+                        amountInput = ""
                         rechargeNumber = ""
+                        rechargeAmountInput = ""
                         rechargeUtrInput = ""
                         onDismissShopPaymentResult()
                     },

@@ -201,7 +201,7 @@ fun ProfileScreen(
                                                         type = "text/plain"
                                                         putExtra(
                                                             Intent.EXTRA_TEXT,
-                                                            "Pay me virtual Coins on CoinPay: ${uiState.profile.displayHandle}\n${uiState.payLink}"
+                                                            "My CoinPay ID: ${uiState.profile.displayHandle}"
                                                         )
                                                     }
                                                     context.startActivity(Intent.createChooser(intent, "Share CoinPay ID"))
@@ -424,7 +424,7 @@ fun ProfileScreen(
             text = {
                 Text(
                     text = stringResource(R.string.virtual_coins_notice) +
-                        "\n\n• Scan any shop UPI QR & pay via GPay/PhonePe/Paytm/BHIM.\n• Earn 1 Coin per ₹10 paid (₹100 = +10 Coins = ₹1 cashback, max 500 Coins/payment).\n• Share your invite link: 1 Refer = 50 Coins for both users.\n• UPI Redeem tiers: ₹10, ₹50, ₹100, ₹200, ₹300, ₹500, ₹1,000.",
+                        "\n\n• Register your Bank Account & Primary UPI QR first.\n• Scan a shop QR or submit any Recharge request.\n• Admin verifies your request and gives Coins.\n• Share your referral code: 1 Refer = 50 Coins for both users.\n• UPI Redeem tiers: ₹10, ₹50, ₹100, ₹200, ₹300, ₹500, ₹1,000.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = InkSecondary
                 )

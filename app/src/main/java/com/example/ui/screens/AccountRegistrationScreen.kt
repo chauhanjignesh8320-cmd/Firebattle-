@@ -308,7 +308,7 @@ fun AccountRegistrationScreen(
                     Spacer(modifier = Modifier.width(12.dp))
                     Column {
                         Text(
-                            text = if (isLinked) "Account ready on CoinPay" else "Receive money on CoinPay",
+                            text = if (isLinked) "Bank Linked • Primary QR Ready" else "Complete Bank Registration",
                             style = MaterialTheme.typography.titleSmall,
                             color = InkPrimary,
                             fontWeight = FontWeight.Bold,
@@ -348,7 +348,7 @@ fun AccountRegistrationScreen(
                         .testTag("account_banner_cta_btn")
                 ) {
                     Text(
-                        text = if (isLinked) "Copy ID" else "Allow",
+                        text = if (isLinked) "Copy ID" else "Register",
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold
                     )
@@ -480,32 +480,17 @@ fun AccountRegistrationScreen(
                 }
             }
 
-            // 5. "Receive money from [CP][Pe][G][Paytm] & many more"
+            // Standard UPI compatibility note
             item {
-                Row(
+                Text(
+                    text = "Standard UPI QR • Works with any UPI app",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = InkSecondary,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Receive money from",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = InkSecondary
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    MiniAppBadge("CP", NaviPlum)
-                    MiniAppBadge("Pe", Color(0xFF5F259F))
-                    MiniAppBadge("G", Color(0xFF1A73E8))
-                    MiniAppBadge("P", Color(0xFF00BAF2))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "& many more",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = InkSecondary
-                    )
-                }
+                        .padding(horizontal = 20.dp)
+                )
             }
 
             // 6. "1 step left" Action Card at Bottom (matches screenshot)
@@ -1038,7 +1023,7 @@ private fun RegistrationFormCard(
                 value = ifscCode,
                 onValueChange = onIfscCodeChange,
                 label = { Text("IFSC Code") },
-                placeholder = { Text("SBIN0001234") },
+                placeholder = { Text("11-character IFSC") },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
                 singleLine = true,
                 modifier = Modifier
@@ -1050,7 +1035,7 @@ private fun RegistrationFormCard(
                 value = upiId,
                 onValueChange = onUpiIdChange,
                 label = { Text("UPI ID (creates scannable QR)") },
-                placeholder = { Text("9876543210@ybl") },
+                placeholder = { Text("Enter your UPI ID") },
                 leadingIcon = { Icon(Icons.Default.QrCode2, null, tint = NaviEmeraldDark) },
                 singleLine = true,
                 modifier = Modifier
@@ -1081,23 +1066,5 @@ private fun RegistrationFormCard(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun MiniAppBadge(text: String, bg: Color) {
-    Box(
-        modifier = Modifier
-            .padding(end = 3.dp)
-            .size(24.dp)
-            .background(bg, CircleShape),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = text,
-            color = Color.White,
-            fontSize = 9.sp,
-            fontWeight = FontWeight.Bold
-        )
     }
 }

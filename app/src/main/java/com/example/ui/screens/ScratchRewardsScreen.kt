@@ -106,7 +106,7 @@ fun ScratchRewardsScreen(
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "Claim rewards by redeeming scratch cards.",
+                text = "Daily bonus and earned Coin rewards.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = InkSecondary
             )

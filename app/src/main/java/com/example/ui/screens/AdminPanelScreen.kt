@@ -91,7 +91,6 @@ private val ConsoleTextSecondary = Color(0xFF9CA3AF)
 
 private enum class AdminTab(val label: String, val icon: ImageVector) {
     SHOP_PAYS("Requests", Icons.Default.SwapHoriz),
-    DEPOSITS("Deposits", Icons.Default.AddCircle),
     WITHDRAW("Withdraw", Icons.Default.AccountBalanceWallet),
     USERS("Users", Icons.Default.People),
     SETTINGS("Settings", Icons.Default.Settings)
@@ -247,17 +246,6 @@ fun AdminPanelScreen(
                     bankAccounts = uiState.adminBankAccounts,
                     onOpenGiveCoins = { giveCoinsRequest = it },
                     onProcess = onProcessShopPayment
-                )
-                AdminTab.DEPOSITS -> AdminUsersTab(
-                    users = uiState.allUsersForAdmin,
-                    bankAccounts = uiState.adminBankAccounts,
-                    title = "Credit Coins (Deposits)",
-                    subtitle = "Tap any user to add Coins with a custom note.",
-                    onPickUser = { user, _ ->
-                        adjustTargetUser = user
-                        adjustDefaultGrant = true
-                    },
-                    creditOnly = true
                 )
                 AdminTab.WITHDRAW -> AdminWithdrawTab(
                     requests = uiState.adminUpiRedeems,

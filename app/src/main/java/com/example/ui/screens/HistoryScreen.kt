@@ -57,7 +57,7 @@ import com.example.ui.theme.SurfaceWhite
 
 private enum class HistoryFilter(val label: String) {
     ALL("All"),
-    SHOP_PAYS("Shop Pays"),
+    SHOP_PAYS("Payments"),
     REWARDS("Rewards"),
     SPENT("Redeems")
 }
