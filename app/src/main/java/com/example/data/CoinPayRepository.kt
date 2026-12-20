@@ -248,7 +248,13 @@ class CoinPayRepository(
         return try {
             val existing = userRef.get().await()
             val gmail = (currentUser.email ?: "").trim().lowercase()
-            val rawName = (currentUser.displayName ?: gmail.substringBefore('@')).trim()
+            val phoneLast4 = currentUser.phoneNumber.orEmpty().filter { it.isDigit() }.takeLast(4)
+            val rawName = when {
+                !currentUser.displayName.isNullOrBlank() -> currentUser.displayName.orEmpty().trim()
+                gmail.isNotBlank() -> gmail.substringBefore('@').trim()
+                phoneLast4.length == 4 -> "User $phoneLast4"
+                else -> "CoinUser"
+            }
             val safeName = rawName.take(24).let { if (it.length >= 2) it else "CoinUser" }
             val defaultHandle = buildDefaultHandleSlug(safeName, uid)
             val suffix = uid.takeLast(6).uppercase().padStart(6, '7')
