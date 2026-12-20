@@ -220,8 +220,8 @@ fun LoginScreen(
                     modifier = Modifier.size(84.dp)
                 ) {
                     Image(
-                        painter = painterResource(id = R.drawable.img_coinpay_icon_1797683256618),
-                        contentDescription = stringResource(R.string.cd_coinpay_logo),
+                        painter = painterResource(id = R.drawable.teen_patti_icon_fg_1797761513784),
+                        contentDescription = stringResource(R.string.cd_app_logo),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .fillMaxSize()
@@ -233,16 +233,16 @@ fun LoginScreen(
                 Spacer(modifier = Modifier.height(14.dp))
 
                 Text(
-                    text = stringResource(R.string.app_name),
+                    text = "Royal Teen Patti",
                     style = MaterialTheme.typography.headlineLarge,
-                    color = InkPrimary,
+                    color = com.example.ui.theme.RoyalGoldBright,
                     fontWeight = FontWeight.ExtraBold
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Simple payments, bank link & Coin rewards",
+                    text = "Free virtual-chips card game • Classic, Joker, AK47 & Muflis",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = InkSecondary,
+                    color = com.example.ui.theme.TextOnFeltMuted,
                     textAlign = TextAlign.Center
                 )
 
@@ -690,7 +690,7 @@ fun LoginScreen(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = stringResource(R.string.virtual_coins_notice),
+                        text = stringResource(R.string.virtual_chips_notice),
                         style = MaterialTheme.typography.labelSmall,
                         color = InkSecondary,
                         textAlign = TextAlign.Center

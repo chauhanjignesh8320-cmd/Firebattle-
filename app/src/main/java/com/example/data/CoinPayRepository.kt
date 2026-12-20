@@ -645,6 +645,97 @@ class CoinPayRepository(
         }
     }
 
+    suspend fun claimFreeChipRefill(): Result<Int> {
+        return try {
+            val uid = requireUserId()
+            val userRef = db.collection("users").document(uid)
+            val profile = userRef.get().await().toObject(UserProfile::class.java)
+                ?: return Result.failure(IllegalStateException("Profile missing"))
+
+            val isStarter = profile.totalCoinsEarned == 0 && profile.coins == 0
+            if (!isStarter && profile.coins >= 300) {
+                return Result.failure(IllegalStateException("Free refill unlocks when chips drop below 300."))
+            }
+            val grant = if (isStarter) 1000 else 500
+            val title = if (isStarter) "Welcome Starter Chips (Free)" else "Free Practice Chip Refill"
+
+            val batch = db.batch()
+            batch.update(
+                userRef,
+                mapOf(
+                    "coins" to (profile.coins + grant).coerceAtMost(10_000_000),
+                    "totalCoinsEarned" to (profile.totalCoinsEarned + grant).coerceAtMost(10_000_000),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            )
+            batch.set(
+                userRef.collection("transactions").document(),
+                mapOf(
+                    "userId" to uid,
+                    "title" to title,
+                    "amount" to grant,
+                    "earn" to true,
+                    "createdAt" to FieldValue.serverTimestamp()
+                )
+            )
+            batch.commit().await()
+            Result.success(grant)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, "users/${auth.currentUser?.uid ?: "unknown"}")
+            Result.failure(e)
+        }
+    }
+
+    suspend fun recordTeenPattiResult(
+        netDelta: Int,
+        summaryTitle: String
+    ): Result<Int> {
+        if (netDelta == 0) return Result.success(0)
+        return try {
+            val uid = requireUserId()
+            val userRef = db.collection("users").document(uid)
+            val profile = userRef.get().await().toObject(UserProfile::class.java)
+                ?: return Result.failure(IllegalStateException("Profile missing"))
+
+            val safeDelta = netDelta.coerceIn(-4900, 4900)
+            val newCoins = (profile.coins + safeDelta).coerceIn(0, 10_000_000)
+            val earnedBump = if (safeDelta > 0) safeDelta else 0
+            val newTotalEarned = (profile.totalCoinsEarned + earnedBump).coerceIn(0, 10_000_000)
+            val safeTitle = summaryTitle.trim().take(120).ifEmpty {
+                if (safeDelta > 0) "Teen Patti Win" else "Teen Patti Round"
+            }
+
+            val batch = db.batch()
+            batch.update(
+                userRef,
+                mapOf(
+                    "coins" to newCoins,
+                    "totalCoinsEarned" to newTotalEarned,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            )
+            batch.set(
+                userRef.collection("transactions").document(),
+                mapOf(
+                    "userId" to uid,
+                    "title" to safeTitle,
+                    "amount" to kotlin.math.abs(safeDelta).coerceAtLeast(1),
+                    "earn" to (safeDelta > 0),
+                    "createdAt" to FieldValue.serverTimestamp()
+                )
+            )
+            batch.commit().await()
+            Result.success(newCoins)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, "users/${auth.currentUser?.uid ?: "unknown"}")
+            Result.failure(e)
+        }
+    }
+
     suspend fun claimReferralBonus(inviteInput: String): Result<Int> {
         val cleaned = extractReferralCode(inviteInput)
         if (!cleaned.matches(Regex("^[A-Z0-9_-]{4,24}$"))) {

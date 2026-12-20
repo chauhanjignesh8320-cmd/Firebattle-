@@ -26,16 +26,14 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CardGiftcard
+import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.outlined.CardGiftcard
+import androidx.compose.material.icons.outlined.Casino
 import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -53,17 +51,16 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -84,26 +81,28 @@ import androidx.navigation.compose.rememberNavController
 import com.example.data.ADMIN_EMAIL
 import com.example.data.CoinPayRepository
 import com.example.data.signOutFromFirebase
+import com.example.game.GameMode
+import com.example.game.TableTier
+import com.example.game.TeenPattiGameController
 import com.example.ui.CoinPayViewModel
-import com.example.ui.screens.AccountRegistrationScreen
 import com.example.ui.screens.AdminPanelScreen
-import com.example.ui.screens.HistoryScreen
-import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.LoginScreen
-import com.example.ui.screens.PayScreen
-import com.example.ui.screens.ProfileScreen
-import com.example.ui.screens.ReferScreen
-import com.example.ui.screens.ScratchRewardsScreen
-import com.example.ui.screens.WalletScreen
-import com.example.ui.theme.BeeYellowDeep
-import com.example.ui.theme.BeeYellowSoft
-import com.example.ui.theme.CanvasBg
+import com.example.ui.screens.RoyalFeltBackground
+import com.example.ui.screens.TeenPattiHistoryScreen
+import com.example.ui.screens.TeenPattiLobbyScreen
+import com.example.ui.screens.TeenPattiProfileScreen
+import com.example.ui.screens.TeenPattiRewardsScreen
+import com.example.ui.screens.TeenPattiTableScreen
 import com.example.ui.theme.CoinPayTheme
-import com.example.ui.theme.InkPrimary
-import com.example.ui.theme.InkSecondary
-import com.example.ui.theme.NaviPurple
-import com.example.ui.theme.NaviPurpleSoft
-import com.example.ui.theme.SurfaceWhite
+import com.example.ui.theme.FeltDeepNight
+import com.example.ui.theme.FeltSurface
+import com.example.ui.theme.FeltSurfaceElevated
+import com.example.ui.theme.RoyalGold
+import com.example.ui.theme.RoyalGoldBright
+import com.example.ui.theme.RoyalGoldSoft
+import com.example.ui.theme.TextOnFelt
+import com.example.ui.theme.TextOnFeltMuted
+import com.example.ui.theme.TextOnGold
 import com.google.firebase.Firebase
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
@@ -114,15 +113,12 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 
-const val ROUTE_HOME = "home"
+const val ROUTE_LOBBY = "lobby"
 const val ROUTE_REWARDS = "rewards"
-const val ROUTE_PAY = "pay"
 const val ROUTE_HISTORY = "history"
 const val ROUTE_PROFILE = "profile"
-const val ROUTE_WALLET = "wallet"
+const val ROUTE_TABLE = "table"
 const val ROUTE_ADMIN = "admin"
-const val ROUTE_ACCOUNT = "account"
-const val ROUTE_SCRATCH_REWARDS = "scratch_rewards"
 
 private data class NavDestination(
     val route: String,
@@ -134,11 +130,11 @@ private data class NavDestination(
 
 private val TopLevelDestinations = listOf(
     NavDestination(
-        route = ROUTE_HOME,
-        labelRes = R.string.nav_home,
-        selectedIcon = Icons.Filled.Home,
-        unselectedIcon = Icons.Outlined.Home,
-        testTag = "nav_home_tab"
+        route = ROUTE_LOBBY,
+        labelRes = R.string.nav_lobby,
+        selectedIcon = Icons.Filled.Casino,
+        unselectedIcon = Icons.Outlined.Casino,
+        testTag = "nav_lobby_tab"
     ),
     NavDestination(
         route = ROUTE_REWARDS,
@@ -146,13 +142,6 @@ private val TopLevelDestinations = listOf(
         selectedIcon = Icons.Filled.CardGiftcard,
         unselectedIcon = Icons.Outlined.CardGiftcard,
         testTag = "nav_rewards_tab"
-    ),
-    NavDestination(
-        route = ROUTE_PAY,
-        labelRes = R.string.nav_scan,
-        selectedIcon = Icons.Filled.QrCodeScanner,
-        unselectedIcon = Icons.Outlined.QrCodeScanner,
-        testTag = "nav_pay_tab"
     ),
     NavDestination(
         route = ROUTE_HISTORY,
@@ -180,28 +169,19 @@ internal fun FirebaseAuth.authStateFlow(): Flow<FirebaseUser?> = callbackFlow {
 
 class MainActivity : ComponentActivity() {
     private val deepLinkInviteCode = mutableStateOf<String?>(null)
-    private val deepLinkPayHandle = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         parseDeepLink(intent)
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.light(
-                android.graphics.Color.TRANSPARENT,
-                android.graphics.Color.TRANSPARENT
-            ),
-            navigationBarStyle = SystemBarStyle.light(
-                android.graphics.Color.WHITE,
-                android.graphics.Color.WHITE
-            )
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.parseColor("#051F17"))
         )
         setContent {
             CoinPayTheme {
-                CoinPayAppNavigation(
+                TeenPattiAppNavigation(
                     pendingInviteCode = deepLinkInviteCode.value,
-                    pendingPayHandle = deepLinkPayHandle.value,
-                    onConsumeInviteCode = { deepLinkInviteCode.value = null },
-                    onConsumePayHandle = { deepLinkPayHandle.value = null }
+                    onConsumeInviteCode = { deepLinkInviteCode.value = null }
                 )
             }
         }
@@ -218,18 +198,13 @@ class MainActivity : ComponentActivity() {
         data.getQueryParameter("code")?.trim()?.uppercase()?.takeIf { it.isNotBlank() }?.let { code ->
             deepLinkInviteCode.value = code
         }
-        data.getQueryParameter("to")?.trim()?.lowercase()?.takeIf { it.isNotBlank() }?.let { handle ->
-            deepLinkPayHandle.value = handle
-        }
     }
 }
 
 @Composable
-fun CoinPayAppNavigation(
+fun TeenPattiAppNavigation(
     pendingInviteCode: String? = null,
-    pendingPayHandle: String? = null,
-    onConsumeInviteCode: () -> Unit = {},
-    onConsumePayHandle: () -> Unit = {}
+    onConsumeInviteCode: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val auth = remember(context) {
@@ -255,12 +230,10 @@ fun CoinPayAppNavigation(
         LoginScreen(onAuthSuccess = { /* AuthStateListener drives transition automatically */ })
     } else {
         key(user.uid) {
-            CoinPayAuthenticatedApp(
+            TeenPattiAuthenticatedApp(
                 currentUserId = user.uid,
                 pendingInviteCode = pendingInviteCode,
-                pendingPayHandle = pendingPayHandle,
-                onConsumeInviteCode = onConsumeInviteCode,
-                onConsumePayHandle = onConsumePayHandle
+                onConsumeInviteCode = onConsumeInviteCode
             )
         }
     }
@@ -268,19 +241,18 @@ fun CoinPayAppNavigation(
 
 @Composable
 private fun FirebaseConfigMissingScreen() {
-    Box(
+    RoyalFeltBackground(
         modifier = Modifier
             .fillMaxSize()
-            .background(CanvasBg)
             .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(24.dp),
-        contentAlignment = Alignment.Center
+            .padding(24.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = 440.dp)
-                .background(SurfaceWhite, RoundedCornerShape(22.dp))
+                .align(Alignment.Center)
+                .background(FeltSurface, RoundedCornerShape(22.dp))
                 .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -288,20 +260,20 @@ private fun FirebaseConfigMissingScreen() {
             Icon(
                 imageVector = Icons.Default.CloudOff,
                 contentDescription = null,
-                tint = NaviPurple,
+                tint = RoyalGold,
                 modifier = Modifier.size(48.dp)
             )
             Text(
                 text = "Firebase Config Missing",
                 style = MaterialTheme.typography.titleLarge,
-                color = InkPrimary,
+                color = RoyalGoldBright,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center
             )
             Text(
-                text = "This APK was compiled without app/google-services.json, so Cloud Sync & Google Sign-In are unavailable.",
+                text = "This APK was compiled without app/google-services.json, so Cloud Sync & Login are unavailable.",
                 style = MaterialTheme.typography.bodyMedium,
-                color = InkSecondary,
+                color = TextOnFeltMuted,
                 textAlign = TextAlign.Center
             )
             Spacer(modifier = Modifier.height(4.dp))
@@ -310,12 +282,10 @@ private fun FirebaseConfigMissingScreen() {
 }
 
 @Composable
-fun CoinPayAuthenticatedApp(
+fun TeenPattiAuthenticatedApp(
     currentUserId: String,
     pendingInviteCode: String? = null,
-    pendingPayHandle: String? = null,
-    onConsumeInviteCode: () -> Unit = {},
-    onConsumePayHandle: () -> Unit = {}
+    onConsumeInviteCode: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -335,28 +305,35 @@ fun CoinPayAuthenticatedApp(
         }
     )
 
+    val gameController = remember(currentUserId) {
+        TeenPattiGameController(
+            scope = scope,
+            onRoundSettled = { netDelta, summaryTitle ->
+                viewModel.recordTeenPattiResult(netDelta, summaryTitle)
+            }
+        )
+    }
+    DisposableEffect(gameController) {
+        onDispose { gameController.forfeitIfActive() }
+    }
+
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val isSendingCoins by viewModel.isSendingCoins.collectAsStateWithLifecycle()
-    val lastShopPaymentResult by viewModel.lastShopPaymentResult.collectAsStateWithLifecycle()
+    val tableState by gameController.state.collectAsStateWithLifecycle()
 
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
-    val isFullScreen = currentRoute == ROUTE_ADMIN ||
-        currentRoute == ROUTE_WALLET ||
-        currentRoute == ROUTE_ACCOUNT ||
-        currentRoute == ROUTE_SCRATCH_REWARDS
+    val isFullScreen = currentRoute == ROUTE_TABLE || currentRoute == ROUTE_ADMIN
 
     var showAdminRestrictedDialog by remember { mutableStateOf(false) }
     var prefillInviteCode by remember(currentUserId) { mutableStateOf<String?>(null) }
-    var payInitialTab by remember(currentUserId) { mutableIntStateOf(0) }
-    var accountInitialPage by remember(currentUserId) { mutableIntStateOf(0) }
-    var autoLaunchScanner by remember(currentUserId) { mutableStateOf(false) }
+    var selectedMode by remember(currentUserId) { mutableStateOf(GameMode.CLASSIC) }
+    var selectedTier by remember(currentUserId) { mutableStateOf(TableTier.FRIENDLY) }
 
     val navigateTopLevel: (String) -> Unit = { route ->
         navController.navigate(route) {
-            popUpTo(ROUTE_HOME) { saveState = true }
+            popUpTo(ROUTE_LOBBY) { saveState = true }
             launchSingleTop = true
             restoreState = true
         }
@@ -370,14 +347,6 @@ fun CoinPayAuthenticatedApp(
         }
     }
 
-    LaunchedEffect(pendingPayHandle, uiState.isLoading) {
-        if (!uiState.isLoading && !pendingPayHandle.isNullOrBlank()) {
-            payInitialTab = 0
-            onConsumePayHandle()
-            navigateTopLevel(ROUTE_PAY)
-        }
-    }
-
     LaunchedEffect(Unit) {
         viewModel.snackbarEvents.collect { message ->
             snackbarHostState.showSnackbar(message)
@@ -385,42 +354,12 @@ fun CoinPayAuthenticatedApp(
     }
 
     if (uiState.isLoading) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(CanvasBg),
-            contentAlignment = Alignment.Center
-        ) {
-            CircularProgressIndicator(color = NaviPurple)
-        }
-        return
-    }
-
-    // Direct Bank Account Registration right after login until user links their bank
-    if (!uiState.isAdmin && !uiState.hasBankAccount) {
-        Scaffold(
-            modifier = Modifier.fillMaxSize(),
-            containerColor = SurfaceWhite,
-            contentWindowInsets = WindowInsets.safeDrawing,
-            snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
-        ) { innerPadding ->
+        RoyalFeltBackground(modifier = Modifier.fillMaxSize()) {
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
             ) {
-                AccountRegistrationScreen(
-                    uiState = uiState,
-                    initialPage = 1,
-                    isProcessing = isSendingCoins,
-                    isOnboardingGate = true,
-                    onBack = {},
-                    onOpenShopPay = {},
-                    onSaveBankAccount = viewModel::saveBankAccount,
-                    onLogout = {
-                        signOutFromFirebase(credentialManager = credentialManager, scope = scope)
-                    }
-                )
+                CircularProgressIndicator(color = RoyalGold)
             }
         }
         return
@@ -437,24 +376,21 @@ fun CoinPayAuthenticatedApp(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(CanvasBg)
+            .background(FeltDeepNight)
     ) {
         val useNavRail = maxWidth >= 600.dp && !isFullScreen
 
         Row(modifier = Modifier.fillMaxSize()) {
             if (useNavRail) {
                 NavigationRail(
-                    containerColor = SurfaceWhite,
-                    contentColor = InkPrimary
+                    containerColor = FeltDeepNight,
+                    contentColor = TextOnFelt
                 ) {
                     TopLevelDestinations.forEach { dest ->
                         val selected = currentRoute == dest.route
                         NavigationRailItem(
                             selected = selected,
-                            onClick = {
-                                if (dest.route == ROUTE_PAY) payInitialTab = 0
-                                navigateTopLevel(dest.route)
-                            },
+                            onClick = { navigateTopLevel(dest.route) },
                             icon = {
                                 Icon(
                                     imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
@@ -463,11 +399,11 @@ fun CoinPayAuthenticatedApp(
                             },
                             label = { Text(stringResource(dest.labelRes)) },
                             colors = NavigationRailItemDefaults.colors(
-                                selectedIconColor = InkPrimary,
-                                selectedTextColor = BeeYellowDeep,
-                                indicatorColor = BeeYellowSoft,
-                                unselectedIconColor = InkSecondary,
-                                unselectedTextColor = InkSecondary
+                                selectedIconColor = TextOnGold,
+                                selectedTextColor = RoyalGoldBright,
+                                indicatorColor = RoyalGold,
+                                unselectedIconColor = TextOnFeltMuted,
+                                unselectedTextColor = TextOnFeltMuted
                             ),
                             modifier = Modifier.testTag(dest.testTag)
                         )
@@ -477,24 +413,21 @@ fun CoinPayAuthenticatedApp(
 
             Scaffold(
                 modifier = Modifier.fillMaxSize(),
-                containerColor = CanvasBg,
+                containerColor = FeltDeepNight,
                 contentWindowInsets = WindowInsets.safeDrawing,
                 snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
                 bottomBar = {
                     if (!useNavRail && !isFullScreen) {
                         NavigationBar(
-                            containerColor = SurfaceWhite,
-                            tonalElevation = 4.dp,
+                            containerColor = FeltDeepNight,
+                            tonalElevation = 0.dp,
                             windowInsets = WindowInsets.navigationBars
                         ) {
                             TopLevelDestinations.forEach { dest ->
                                 val selected = currentRoute == dest.route
                                 NavigationBarItem(
                                     selected = selected,
-                                    onClick = {
-                                        if (dest.route == ROUTE_PAY) payInitialTab = 0
-                                        navigateTopLevel(dest.route)
-                                    },
+                                    onClick = { navigateTopLevel(dest.route) },
                                     icon = {
                                         Icon(
                                             imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
@@ -508,11 +441,11 @@ fun CoinPayAuthenticatedApp(
                                         )
                                     },
                                     colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = InkPrimary,
-                                        selectedTextColor = BeeYellowDeep,
-                                        indicatorColor = BeeYellowSoft,
-                                        unselectedIconColor = InkSecondary,
-                                        unselectedTextColor = InkSecondary
+                                        selectedIconColor = TextOnGold,
+                                        selectedTextColor = RoyalGoldBright,
+                                        indicatorColor = RoyalGold,
+                                        unselectedIconColor = TextOnFeltMuted,
+                                        unselectedTextColor = TextOnFeltMuted
                                     ),
                                     modifier = Modifier.testTag(dest.testTag)
                                 )
@@ -523,112 +456,84 @@ fun CoinPayAuthenticatedApp(
             ) { innerPadding ->
                 NavHost(
                     navController = navController,
-                    startDestination = ROUTE_HOME,
+                    startDestination = ROUTE_LOBBY,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding)
                 ) {
-                    composable(ROUTE_HOME) {
-                        HomeScreen(
+                    composable(ROUTE_LOBBY) {
+                        TeenPattiLobbyScreen(
                             uiState = uiState,
-                            onScanShopQr = {
-                                payInitialTab = 0
-                                autoLaunchScanner = true
-                                navigateTopLevel(ROUTE_PAY)
+                            selectedMode = selectedMode,
+                            selectedTier = selectedTier,
+                            onSelectMode = { selectedMode = it },
+                            onSelectTier = { selectedTier = it },
+                            onPlayNow = {
+                                val started = gameController.startNewRound(
+                                    mode = selectedMode,
+                                    tier = selectedTier,
+                                    playerName = uiState.profile.callsign,
+                                    availableChips = uiState.profile.coins
+                                )
+                                if (started) {
+                                    navController.navigate(ROUTE_TABLE)
+                                }
                             },
-                            onOpenBank = {
-                                accountInitialPage = if (uiState.hasBankAccount) 0 else 1
-                                navController.navigate(ROUTE_ACCOUNT)
+                            onClaimStarterOrRefill = viewModel::claimFreeChipRefill,
+                            onClaimDailyBonus = viewModel::claimDailyBonus,
+                            onOpenRewards = { navigateTopLevel(ROUTE_REWARDS) }
+                        )
+                    }
+                    composable(ROUTE_TABLE) {
+                        TeenPattiTableScreen(
+                            tableState = tableState,
+                            availableChips = uiState.profile.coins,
+                            onExit = {
+                                gameController.forfeitIfActive()
+                                navController.popBackStack()
                             },
-                            onOpenRecharge = {
-                                payInitialTab = 1
-                                autoLaunchScanner = false
-                                navigateTopLevel(ROUTE_PAY)
+                            onPack = gameController::humanPack,
+                            onSeeCards = gameController::humanSeeCards,
+                            onToggleRaise = gameController::toggleRaise,
+                            onCallOrRaise = gameController::humanCallOrRaise,
+                            onSideShow = gameController::humanRequestSideShow,
+                            onShow = gameController::humanShow,
+                            onNextHand = {
+                                gameController.startNewRound(
+                                    mode = selectedMode,
+                                    tier = selectedTier,
+                                    playerName = uiState.profile.callsign,
+                                    availableChips = uiState.profile.coins
+                                )
                             },
-                            onOpenWallet = { navController.navigate(ROUTE_WALLET) },
-                            onOpenRewards = { navigateTopLevel(ROUTE_REWARDS) },
-                            onOpenScratchRewards = { navController.navigate(ROUTE_SCRATCH_REWARDS) },
-                            onOpenHistory = { navigateTopLevel(ROUTE_HISTORY) },
-                            onOpenAdmin = openAdminOrNotice
+                            onClaimRefill = viewModel::claimFreeChipRefill
                         )
                     }
                     composable(ROUTE_REWARDS) {
-                        ReferScreen(
+                        TeenPattiRewardsScreen(
                             uiState = uiState,
                             initialInviteCode = prefillInviteCode,
-                            onBack = { navigateTopLevel(ROUTE_HOME) },
-                            onOpenHistory = { navigateTopLevel(ROUTE_HISTORY) },
-                            onOpenWallet = { navController.navigate(ROUTE_WALLET) },
-                            onOpenScratchRewards = { navController.navigate(ROUTE_SCRATCH_REWARDS) },
                             onClaimDailyBonus = viewModel::claimDailyBonus,
+                            onClaimFreeRefill = viewModel::claimFreeChipRefill,
                             onRedeemReferral = { input ->
                                 prefillInviteCode = null
                                 viewModel.claimReferralBonus(input)
                             }
                         )
                     }
-                    composable(ROUTE_SCRATCH_REWARDS) {
-                        ScratchRewardsScreen(
-                            uiState = uiState,
-                            onBack = { navController.popBackStack() },
-                            onClaimDailyBonus = viewModel::claimDailyBonus
-                        )
-                    }
-                    composable(ROUTE_PAY) {
-                        PayScreen(
-                            uiState = uiState,
-                            initialTab = payInitialTab,
-                            autoLaunchScanner = autoLaunchScanner,
-                            isProcessing = isSendingCoins,
-                            lastShopPaymentResult = lastShopPaymentResult,
-                            onClearAutoLaunchScanner = { autoLaunchScanner = false },
-                            onOpenBankAccount = {
-                                accountInitialPage = if (uiState.hasBankAccount) 0 else 1
-                                navController.navigate(ROUTE_ACCOUNT)
-                            },
-                            onRecordShopPayment = viewModel::recordShopPayment,
-                            onDismissShopPaymentResult = viewModel::clearLastShopPaymentResult
-                        )
-                    }
                     composable(ROUTE_HISTORY) {
-                        HistoryScreen(uiState = uiState)
+                        TeenPattiHistoryScreen(uiState = uiState)
                     }
                     composable(ROUTE_PROFILE) {
-                        ProfileScreen(
+                        TeenPattiProfileScreen(
                             uiState = uiState,
-                            onOpenWallet = { navController.navigate(ROUTE_WALLET) },
-                            onOpenMyQr = {
-                                accountInitialPage = if (uiState.hasBankAccount) 0 else 1
-                                navController.navigate(ROUTE_ACCOUNT)
-                            },
                             onOpenAdmin = openAdminOrNotice,
-                            onMarkNotificationsRead = viewModel::markNotificationsRead,
                             onToggleNotifications = viewModel::toggleNotifications,
                             onUpdateName = viewModel::updateProfileName,
                             onLogout = {
+                                gameController.forfeitIfActive()
                                 signOutFromFirebase(credentialManager = credentialManager, scope = scope)
                             }
-                        )
-                    }
-                    composable(ROUTE_ACCOUNT) {
-                        AccountRegistrationScreen(
-                            uiState = uiState,
-                            initialPage = accountInitialPage,
-                            isProcessing = isSendingCoins,
-                            onBack = { navController.popBackStack() },
-                            onOpenShopPay = {
-                                payInitialTab = 0
-                                autoLaunchScanner = true
-                                navigateTopLevel(ROUTE_PAY)
-                            },
-                            onSaveBankAccount = viewModel::saveBankAccount
-                        )
-                    }
-                    composable(ROUTE_WALLET) {
-                        WalletScreen(
-                            uiState = uiState,
-                            onBack = { navController.popBackStack() },
-                            onSubmitUpiRedeem = viewModel::submitUpiRedeem
                         )
                     }
                     composable(ROUTE_ADMIN) {
@@ -652,21 +557,21 @@ fun CoinPayAuthenticatedApp(
     if (showAdminRestrictedDialog) {
         AlertDialog(
             onDismissRequest = { showAdminRestrictedDialog = false },
-            containerColor = SurfaceWhite,
-            title = { Text("Admin Access", color = InkPrimary, fontWeight = FontWeight.Bold) },
+            containerColor = FeltSurfaceElevated,
+            title = { Text("Admin Access", color = RoyalGold, fontWeight = FontWeight.Bold) },
             text = {
                 Text(
-                    text = "Only the verified Admin Google account ($ADMIN_EMAIL) can open the Admin Console.\n\nSigned in as: ${uiState.profile.gmail.ifBlank { "User" }}",
+                    text = "Only the verified Admin Google account ($ADMIN_EMAIL) can open the Admin Console.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = InkSecondary
+                    color = TextOnFelt
                 )
             },
             confirmButton = {
                 Button(
                     onClick = { showAdminRestrictedDialog = false },
-                    colors = ButtonDefaults.buttonColors(containerColor = NaviPurple, contentColor = Color.White)
+                    colors = ButtonDefaults.buttonColors(containerColor = RoyalGold, contentColor = TextOnGold)
                 ) {
-                    Text("OK")
+                    Text("OK", fontWeight = FontWeight.Bold)
                 }
             }
         )

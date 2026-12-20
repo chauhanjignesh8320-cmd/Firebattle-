@@ -1,13 +1,11 @@
 <resources>
-    <string name="app_name">CoinPay</string>
-    <string name="nav_home">Home</string>
+    <string name="app_name">Teen Patti</string>
+    <string name="nav_lobby">Lobby</string>
     <string name="nav_rewards">Rewards</string>
-    <string name="nav_scan">Pay</string>
     <string name="nav_history">History</string>
     <string name="nav_profile">Profile</string>
-    <string name="cd_coinpay_logo">CoinPay brand emblem</string>
-    <string name="cd_rewards_banner">CoinPay rewards and coins banner</string>
-    <string name="cd_qr_code">Personal CoinPay QR code</string>
+    <string name="cd_app_logo">Royal Teen Patti emblem</string>
+    <string name="cd_hero_banner">Royal Teen Patti emerald table with cards and chips</string>
     <string name="cd_notifications">Notifications</string>
-    <string name="virtual_coins_notice">Link your Bank Account first. Pay via UPI to earn instant Coins (1 Coin per ₹10, 10 Coins = ₹1 on UPI Redeem).</string>
+    <string name="virtual_chips_notice">100% Free Virtual Chips for entertainment only. No real money gambling or cash withdrawal.</string>
 </resources>

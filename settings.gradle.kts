@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "CoinPay"
+rootProject.name = "Teen Patti"
 
 include(":app")

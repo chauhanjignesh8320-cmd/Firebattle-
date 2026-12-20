@@ -337,10 +337,32 @@ class CoinPayViewModel(
         viewModelScope.launch {
             repository.claimDailyCheckInReward()
                 .onSuccess { bonus ->
-                    _snackbarEvents.emit("Daily Reward claimed! +$bonus Coins")
+                    _snackbarEvents.emit("Daily Bonus claimed! +$bonus Free Chips")
                 }
                 .onFailure { err ->
                     _snackbarEvents.emit(err.message ?: "Could not claim daily bonus")
+                }
+        }
+    }
+
+    fun claimFreeChipRefill() {
+        viewModelScope.launch {
+            repository.claimFreeChipRefill()
+                .onSuccess { grant ->
+                    _snackbarEvents.emit("+$grant Free Chips added to your stack!")
+                }
+                .onFailure { err ->
+                    _snackbarEvents.emit(err.message ?: "Could not add free chips")
+                }
+        }
+    }
+
+    fun recordTeenPattiResult(netDelta: Int, summaryTitle: String) {
+        if (netDelta == 0) return
+        viewModelScope.launch {
+            repository.recordTeenPattiResult(netDelta, summaryTitle)
+                .onFailure { err ->
+                    _snackbarEvents.emit(err.message ?: "Could not sync chip balance")
                 }
         }
     }

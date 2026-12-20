@@ -1,6 +1,6 @@
 {
-  "name": "CoinPay",
-  "description": "Navi-style virtual Coin transfer and rewards app with instant peer-to-peer Coin payments, QR codes, cashback rewards, referrals, and UPI redemption requests.",
+  "name": "Royal Teen Patti",
+  "description": "Free virtual-chips Teen Patti card game with Classic, Joker, AK47, and Muflis tables, smart AI opponents, daily chip rewards, referrals, and cloud-synced chip history.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

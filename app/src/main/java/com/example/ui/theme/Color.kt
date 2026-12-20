@@ -2,24 +2,59 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Navi-inspired fintech palette
-val NaviPurple = Color(0xFF3D1569)
-val NaviPurpleDark = Color(0xFF280B48)
-val NaviPurpleLight = Color(0xFF5B2696)
-val NaviPurpleSoft = Color(0xFFEDE6F7)
+// --- Royal Teen Patti Palette (Emerald Felt & Burnished Gold) ---
+val FeltEmerald = Color(0xFF0B4D38)
+val FeltEmeraldLight = Color(0xFF136B4F)
+val FeltEmeraldDark = Color(0xFF062C20)
+val FeltDeepNight = Color(0xFF051F17)
+val FeltSurface = Color(0xFF0D3A2C)
+val FeltSurfaceElevated = Color(0xFF134B3A)
+val FeltBorder = Color(0xFF1F6A52)
 
-val NaviEmerald = Color(0xFF00B86B)
+val MahoganyRail = Color(0xFF3E1E12)
+val MahoganyDark = Color(0xFF241009)
+
+val RoyalGold = Color(0xFFF4C44E)
+val RoyalGoldBright = Color(0xFFFFDE7A)
+val RoyalGoldDeep = Color(0xFFB8860B)
+val RoyalGoldSoft = Color(0xFF3A2F11)
+
+val CardIvory = Color(0xFFFFFCF5)
+val CardBorder = Color(0xFFE0D5BC)
+val CardRed = Color(0xFFC62828)
+val CardBlack = Color(0xFF172026)
+val CardBackMaroon = Color(0xFF7B1626)
+val CardBackGold = Color(0xFFD9A63B)
+
+val ActionCrimson = Color(0xFFD32F2F)
+val ActionCrimsonDark = Color(0xFF9A1B1B)
+val ActionSapphire = Color(0xFF1D4ED8)
+val ActionSapphireSoft = Color(0xFF172B54)
+val ActionEmerald = Color(0xFF16A34A)
+val ActionAmber = Color(0xFFD97706)
+
+val TextOnFelt = Color(0xFFF8FAFC)
+val TextOnFeltMuted = Color(0xFFA7C4B9)
+val TextOnGold = Color(0xFF1C1404)
+
+// --- Legacy tokens retained for shared components ---
+val NaviPurple = FeltEmerald
+val NaviPurpleDark = FeltEmeraldDark
+val NaviPurpleLight = FeltEmeraldLight
+val NaviPurpleSoft = Color(0xFFDDF3EA)
+
+val NaviEmerald = ActionEmerald
 val NaviEmeraldDark = Color(0xFF008F52)
 val NaviEmeraldSoft = Color(0xFFE3F9EE)
 
-val CoinGold = Color(0xFFF59E0B)
+val CoinGold = RoyalGold
 val CoinGoldSoft = Color(0xFFFEF3C7)
-val CoinGoldDeep = Color(0xFFB45309)
+val CoinGoldDeep = RoyalGoldDeep
 
-val CanvasBg = Color(0xFFF5F7FB)
+val CanvasBg = Color(0xFF072A1F)
 val SurfaceWhite = Color(0xFFFFFFFF)
-val SurfaceMuted = Color(0xFFEEF1F7)
-val OutlineMist = Color(0xFFE2E8F0)
+val SurfaceMuted = Color(0xFF0E3D2E)
+val OutlineMist = Color(0xFF1F6A52)
 
 val DangerRed = Color(0xFFE53935)
 val DangerRedSoft = Color(0xFFFEE2E2)
@@ -30,30 +65,17 @@ val InkPrimary = Color(0xFF111827)
 val InkSecondary = Color(0xFF6B7280)
 val InkMuted = Color(0xFF9CA3AF)
 
-// Navi Home pastel hero & CTA accents
-val NaviPlum = Color(0xFF2B083B)
-val NaviHeroTop = Color(0xFFF3EEFA)
-val NaviHeroBottom = Color(0xFFF6E7FA)
+val NaviPlum = FeltDeepNight
 val NaviMintCircle = Color(0xFFDFF7EA)
-val NaviForestIcon = Color(0xFF064E3B)
-val NaviReferChipBg = Color(0xFFFBF5FF)
-val NaviReferChipBorder = Color(0xFFD9B4F2)
-val NaviReminderBg = Color(0xFFF3F4F6)
-val AvatarBlue = Color(0xFF1D4ED8)
-val AvatarOrange = Color(0xFFC2410C)
-val AvatarIndigo = Color(0xFF0E49B5)
-val AvatarTeal = Color(0xFF0F766E)
+val NaviForestIcon = FeltEmeraldDark
 
-// Simple bright yellow & white tokens
-val BeeYellow = Color(0xFFFED525)
-val BeeYellowDeep = Color(0xFFC98A00)
+val BeeYellow = RoyalGold
+val BeeYellowDeep = RoyalGoldDeep
 val BeeYellowSoft = Color(0xFFFFF8DC)
-val BeeYellowBorder = Color(0xFFF5C400)
-val BeeTeal = Color(0xFF00A6A6)
+val BeeYellowBorder = RoyalGold
+val BeeTeal = FeltEmeraldLight
 val BeeTealSoft = Color(0xFFE6F7F7)
 val BeeCoralSoft = Color(0xFFFFECEE)
 val BeeCoralText = Color(0xFFD9304E)
 val BeeMintSoft = Color(0xFFE6F6F2)
-val BeeHexLine = Color(0xFFEEE0A4)
-val SimpleCanvas = Color(0xFFF9FAFC)
-
+val SimpleCanvas = FeltDeepNight
