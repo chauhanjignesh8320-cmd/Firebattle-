@@ -332,30 +332,114 @@ test("Bank Account PII isolation & Admin-only Coin Awarding on Shop Payment / Re
   // Admin CAN read bank accounts
   await assertSucceeds(adminDb.collection("bank_accounts").doc(ALICE_UID).get());
 
-  // User CANNOT self-credit Coins on shop_payments create
+  // Unlinked user (Bob) CANNOT submit shop_payments
   await assertFails(
-    aliceDb.collection("shop_payments").doc("CP_SELF").set({
-      userId: ALICE_UID,
-      callsign: "Alice",
-      gmail: "alice@gmail.com",
-      shopName: "Kirana Store",
-      shopUpiId: "kirana@okaxis",
+    bobDb.collection("shop_payments").doc("CP_NO_BANK").set({
+      userId: BOB_UID,
+      callsign: "Bob",
+      gmail: "bob@gmail.com",
+      shopName: "Store",
+      shopUpiId: "store@okaxis",
       amountInr: 100,
       rewardCoins: 10,
-      txnRef: "CP_SELF",
-      upiResponseStatus: "SUCCESS",
-      utrRef: "UTR123",
-      status: "CREDITED",
+      txnRef: "CP_NO_BANK",
+      upiResponseStatus: "SUBMITTED",
+      utrRef: "",
+      status: "PENDING",
       adminNote: "",
       requestType: "SHOP_PAYMENT",
-      bankSummary: "SBI ••9012",
-      targetInfo: "kirana@okaxis",
+      bankSummary: "",
+      targetInfo: "store@okaxis",
       createdAt: now,
       updatedAt: now,
     })
   );
 
-  // Valid Recharge request submitted as PENDING (0 coins credited until Admin approves)
+  // User CANNOT fake CREDITED without UPI SUCCESS
+  const fakeBatch = aliceDb.batch();
+  fakeBatch.set(aliceDb.collection("shop_payments").doc("CP_FAKE"), {
+    userId: ALICE_UID,
+    callsign: "Alice",
+    gmail: "alice@gmail.com",
+    shopName: "Kirana Store",
+    shopUpiId: "kirana@okaxis",
+    amountInr: 100,
+    rewardCoins: 10,
+    txnRef: "CP_FAKE",
+    upiResponseStatus: "SUBMITTED",
+    utrRef: "UTR123",
+    status: "CREDITED",
+    adminNote: "",
+    requestType: "SHOP_PAYMENT",
+    bankSummary: "SBI ••9012",
+    targetInfo: "kirana@okaxis",
+    createdAt: now,
+    updatedAt: now,
+  });
+  fakeBatch.update(aliceDb.collection("users").doc(ALICE_UID), {
+    coins: 10,
+    totalCoinsEarned: 10,
+    updatedAt: now,
+  });
+  await assertFails(fakeBatch.commit());
+
+  // User CANNOT inflate rewardCoins beyond 1 Coin per ₹10
+  const inflatedBatch = aliceDb.batch();
+  inflatedBatch.set(aliceDb.collection("shop_payments").doc("CP_INF"), {
+    userId: ALICE_UID,
+    callsign: "Alice",
+    gmail: "alice@gmail.com",
+    shopName: "Kirana Store",
+    shopUpiId: "kirana@okaxis",
+    amountInr: 100,
+    rewardCoins: 100,
+    txnRef: "CP_INF",
+    upiResponseStatus: "SUCCESS",
+    utrRef: "UTR999",
+    status: "CREDITED",
+    adminNote: "",
+    requestType: "SHOP_PAYMENT",
+    bankSummary: "SBI ••9012",
+    targetInfo: "kirana@okaxis",
+    createdAt: now,
+    updatedAt: now,
+  });
+  inflatedBatch.update(aliceDb.collection("users").doc(ALICE_UID), {
+    coins: 100,
+    totalCoinsEarned: 100,
+    updatedAt: now,
+  });
+  await assertFails(inflatedBatch.commit());
+
+  // Valid instant Coins on verified UPI SUCCESS with linked Bank Account (₹100 -> +10 Coins atomically)
+  const instantBatch = aliceDb.batch();
+  instantBatch.set(aliceDb.collection("shop_payments").doc("CP_INSTANT"), {
+    userId: ALICE_UID,
+    callsign: "Alice",
+    gmail: "alice@gmail.com",
+    shopName: "Kirana Store",
+    shopUpiId: "kirana@okaxis",
+    amountInr: 100,
+    rewardCoins: 10,
+    txnRef: "CP_INSTANT",
+    upiResponseStatus: "SUCCESS",
+    utrRef: "UTR456",
+    status: "CREDITED",
+    adminNote: "",
+    requestType: "SHOP_PAYMENT",
+    bankSummary: "State Bank of India ••9012",
+    targetInfo: "kirana@okaxis",
+    createdAt: now,
+    updatedAt: now,
+  });
+  instantBatch.update(aliceDb.collection("users").doc(ALICE_UID), {
+    coins: 10,
+    totalCoinsEarned: 10,
+    updatedAt: now,
+  });
+  await assertSucceeds(instantBatch.commit());
+
+  // Valid Recharge request submitted as PENDING (awaiting Admin approval)
   await assertSucceeds(
     aliceDb.collection("shop_payments").doc("CP_RECH1").set({
       userId: ALICE_UID,
@@ -396,10 +480,11 @@ test("Bank Account PII isolation & Admin-only Coin Awarding on Shop Payment / Re
     updatedAt: now,
   });
   approveBatch.update(adminDb.collection("users").doc(ALICE_UID), {
-    coins: 50,
-    totalCoinsEarned: 50,
+    coins: 60,
+    totalCoinsEarned: 60,
     updatedAt: now,
   });
   await assertSucceeds(approveBatch.commit());
 });
+
 

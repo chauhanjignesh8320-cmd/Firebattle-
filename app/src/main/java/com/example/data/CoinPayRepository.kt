@@ -953,35 +953,62 @@ class CoinPayRepository(
             val safeCallsign = profile.callsign.trim().take(24).let { if (it.length >= 2) it else "CoinUser" }
             val safeGmail = profile.gmail.trim().lowercase().take(120)
 
-            // Always submit as PENDING so Admin reviews & gives Coins!
-            paymentRef.set(
-                mapOf(
-                    "userId" to uid,
-                    "callsign" to safeCallsign,
-                    "gmail" to safeGmail,
-                    "shopName" to cleanShop,
-                    "shopUpiId" to cleanUpi,
-                    "amountInr" to amountInr,
-                    "rewardCoins" to suggestedCoins,
-                    "txnRef" to cleanTxnRef,
-                    "upiResponseStatus" to if (upiVerifiedSuccess) "SUCCESS" else "SUBMITTED",
-                    "utrRef" to cleanUtr,
-                    "status" to "PENDING",
-                    "adminNote" to "",
-                    "requestType" to cleanType,
-                    "bankSummary" to bankSummary,
-                    "targetInfo" to cleanTarget,
-                    "createdAt" to FieldValue.serverTimestamp(),
-                    "updatedAt" to FieldValue.serverTimestamp()
+            // Verified UPI SUCCESS with linked Bank Account credits Coins instantly (1 Coin/₹10, max 500)!
+            // Manual/unverified submissions stay PENDING for Admin review.
+            val creditNow = upiVerifiedSuccess && suggestedCoins > 0
+            val paymentData = mapOf(
+                "userId" to uid,
+                "callsign" to safeCallsign,
+                "gmail" to safeGmail,
+                "shopName" to cleanShop,
+                "shopUpiId" to cleanUpi,
+                "amountInr" to amountInr,
+                "rewardCoins" to suggestedCoins,
+                "txnRef" to cleanTxnRef,
+                "upiResponseStatus" to if (upiVerifiedSuccess) "SUCCESS" else "SUBMITTED",
+                "utrRef" to cleanUtr,
+                "status" to if (creditNow) "CREDITED" else "PENDING",
+                "adminNote" to "",
+                "requestType" to cleanType,
+                "bankSummary" to bankSummary,
+                "targetInfo" to cleanTarget,
+                "createdAt" to FieldValue.serverTimestamp(),
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+
+            if (creditNow) {
+                val labelPrefix = if (cleanType == "RECHARGE") "Recharge Reward" else "Shop Pay Reward"
+                val batch = db.batch()
+                batch.set(paymentRef, paymentData)
+                batch.update(
+                    userRef,
+                    mapOf(
+                        "coins" to (profile.coins + suggestedCoins).coerceAtMost(10_000_000),
+                        "totalCoinsEarned" to (profile.totalCoinsEarned + suggestedCoins).coerceAtMost(10_000_000),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
                 )
-            ).await()
+                batch.set(
+                    userRef.collection("transactions").document(),
+                    mapOf(
+                        "userId" to uid,
+                        "title" to "$labelPrefix: $cleanShop (₹$amountInr)",
+                        "amount" to suggestedCoins,
+                        "earn" to true,
+                        "createdAt" to FieldValue.serverTimestamp()
+                    )
+                )
+                batch.commit().await()
+            } else {
+                paymentRef.set(paymentData).await()
+            }
 
             Result.success(
                 ShopPaymentRecordResult(
                     shopName = cleanShop,
                     amountInr = amountInr,
                     rewardCoins = suggestedCoins,
-                    creditedInstantly = false
+                    creditedInstantly = creditNow
                 )
             )
         } catch (e: CancellationException) {

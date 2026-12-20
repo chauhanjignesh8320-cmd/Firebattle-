@@ -396,6 +396,36 @@ fun CoinPayAuthenticatedApp(
         return
     }
 
+    // Direct Bank Account Registration right after login until user links their bank
+    if (!uiState.isAdmin && !uiState.hasBankAccount) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = SurfaceWhite,
+            contentWindowInsets = WindowInsets.safeDrawing,
+            snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                AccountRegistrationScreen(
+                    uiState = uiState,
+                    initialPage = 1,
+                    isProcessing = isSendingCoins,
+                    isOnboardingGate = true,
+                    onBack = {},
+                    onOpenShopPay = {},
+                    onSaveBankAccount = viewModel::saveBankAccount,
+                    onLogout = {
+                        signOutFromFirebase(credentialManager = credentialManager, scope = scope)
+                    }
+                )
+            }
+        }
+        return
+    }
+
     val openAdminOrNotice = {
         if (uiState.isAdmin) {
             navController.navigate(ROUTE_ADMIN)

@@ -480,14 +480,38 @@ service cloud.firestore {
     match /shop_payments/{paymentId} {
       allow get: if isSignedIn() && isValidId(paymentId) && (existing().userId == request.auth.uid || isAdmin());
       allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
-      // Users MUST submit as PENDING; ONLY the Admin can approve & credit Coins!
+      // Users MUST have a linked bank account.
+      // Verified UPI SUCCESS earns instant Coins atomically (capped 1 Coin/₹10, max 500 Coins).
+      // Manual/unverified submissions MUST enter as PENDING for Admin verification.
       allow create: if isSignedIn() &&
                        isValidId(paymentId) &&
                        incoming().userId == request.auth.uid &&
                        incoming().txnRef == paymentId &&
-                       incoming().status == 'PENDING' &&
                        incoming().adminNote == '' &&
-                       isValidShopPayment(incoming());
+                       isValidShopPayment(incoming()) &&
+                       exists(/databases/$(database)/documents/bank_accounts/$(request.auth.uid)) &&
+                       (
+                         incoming().status == 'PENDING' ||
+                         (
+                           incoming().status == 'CREDITED' &&
+                           incoming().upiResponseStatus == 'SUCCESS' &&
+                           (
+                             (incoming().amountInr < 10 && incoming().rewardCoins == 0) ||
+                             (
+                               incoming().amountInr >= 10 &&
+                               incoming().amountInr < 5000 &&
+                               incoming().rewardCoins * 10 <= incoming().amountInr &&
+                               (incoming().rewardCoins + 1) * 10 > incoming().amountInr
+                             ) ||
+                             (incoming().amountInr >= 5000 && incoming().rewardCoins == 500)
+                           ) &&
+                           exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+                           getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.coins ==
+                             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.coins + incoming().rewardCoins &&
+                           getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.totalCoinsEarned ==
+                             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.totalCoinsEarned + incoming().rewardCoins
+                         )
+                       );
       allow update: if isAdmin() &&
                        isValidId(paymentId) &&
                        incoming().userId == existing().userId &&

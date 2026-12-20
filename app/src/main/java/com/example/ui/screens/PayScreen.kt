@@ -946,19 +946,19 @@ fun PayScreen(
                     Box(
                         modifier = Modifier
                             .size(56.dp)
-                            .background(CoinGoldSoft, CircleShape),
+                            .background(if (res.creditedInstantly) NaviEmeraldSoft else CoinGoldSoft, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Default.VerifiedUser,
+                            imageVector = if (res.creditedInstantly) Icons.Default.CheckCircle else Icons.Default.VerifiedUser,
                             contentDescription = null,
-                            tint = CoinGoldDeep,
+                            tint = if (res.creditedInstantly) NaviEmeraldDark else CoinGoldDeep,
                             modifier = Modifier.size(34.dp)
                         )
                     }
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = "Sent to Admin!",
+                        text = if (res.creditedInstantly) "+${res.rewardCoins} Coins Earned!" else "Sent to Admin!",
                         style = MaterialTheme.typography.headlineMedium,
                         color = InkPrimary,
                         fontWeight = FontWeight.Bold
@@ -978,13 +978,17 @@ fun PayScreen(
                         fontWeight = FontWeight.Bold
                     )
                     Surface(
-                        color = NaviHeroTop,
+                        color = if (res.creditedInstantly) NaviEmeraldSoft else NaviHeroTop,
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Text(
-                            text = "Admin will verify your Bank + Payment/Recharge and give Coins (suggested: +${res.rewardCoins} Coins).",
+                            text = if (res.creditedInstantly) {
+                                "+${res.rewardCoins} Coins (${CoinPayRepository.formatInrFromCoins(res.rewardCoins)}) credited instantly to your CoinPay wallet!"
+                            } else {
+                                "Admin will verify your Bank + Payment/Recharge and give Coins (suggested: +${res.rewardCoins} Coins)."
+                            },
                             style = MaterialTheme.typography.bodySmall,
-                            color = NaviPlum,
+                            color = if (res.creditedInstantly) NaviEmeraldDark else NaviPlum,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                             textAlign = TextAlign.Center
                         )
@@ -1037,9 +1041,9 @@ private fun AdminAwardNoticePill(
             Spacer(modifier = Modifier.width(10.dp))
             Text(
                 text = if (amountInr > 0) {
-                    "Admin will verify & give Coins (suggested +$suggestedCoins Coins for ₹$amountInr)."
+                    "Earn +$suggestedCoins Coins instantly on verified UPI payment (1 Coin per ₹10, max 500)."
                 } else {
-                    "Enter amount to send to Admin for Coin verification."
+                    "Enter amount to earn instant Coins on verified UPI payments (1 Coin per ₹10)."
                 },
                 style = MaterialTheme.typography.labelMedium,
                 color = NaviPlum

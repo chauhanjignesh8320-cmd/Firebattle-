@@ -243,9 +243,9 @@ fun HomeScreen(
                     ) {
                         Text(
                             text = if (uiState.hasBankAccount) {
-                                "Your bank account (${uiState.bankAccount?.summary.orEmpty()}) is linked. Make any Shop Payment or Recharge and Admin will verify & add Coins to your wallet."
+                                "Your bank account (${uiState.bankAccount?.summary.orEmpty()}) is linked. Make any verified UPI payment or Recharge to earn Coins automatically!"
                             } else {
-                                "Add your bank account first to register your Primary QR, submit Shop Payments or Recharges, and earn Coins from Admin."
+                                "Add your bank account first to register your Primary QR and start earning Coins on every payment."
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = InkPrimary,

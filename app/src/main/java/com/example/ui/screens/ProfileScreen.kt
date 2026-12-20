@@ -424,7 +424,7 @@ fun ProfileScreen(
             text = {
                 Text(
                     text = stringResource(R.string.virtual_coins_notice) +
-                        "\n\n• Register your Bank Account & Primary UPI QR first.\n• Scan a shop QR or submit any Recharge request.\n• Admin verifies your request and gives Coins.\n• Share your referral code: 1 Refer = 50 Coins for both users.\n• UPI Redeem tiers: ₹10, ₹50, ₹100, ₹200, ₹300, ₹500, ₹1,000.",
+                        "\n\n• Link your Bank Account & Primary UPI QR right after login.\n• Verified UPI payments earn instant Coins (1 Coin per ₹10, max 500/payment).\n• Manual Recharge/Payment requests are reviewed by Admin.\n• Share your referral code: 1 Refer = 50 Coins for both users.\n• UPI Redeem tiers: ₹10, ₹50, ₹100, ₹200, ₹300, ₹500, ₹1,000.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = InkSecondary
                 )

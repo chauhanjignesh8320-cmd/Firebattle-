@@ -114,6 +114,7 @@ fun AccountRegistrationScreen(
     uiState: CoinPayUiState,
     initialPage: Int = 0,
     isProcessing: Boolean,
+    isOnboardingGate: Boolean = false,
     onBack: () -> Unit,
     onOpenShopPay: () -> Unit,
     onSaveBankAccount: (
@@ -124,9 +125,12 @@ fun AccountRegistrationScreen(
         upiId: String,
         phoneNumber: String,
         onSaved: () -> Unit
-    ) -> Unit
+    ) -> Unit,
+    onLogout: (() -> Unit)? = null
 ) {
-    BackHandler { onBack() }
+    if (!isOnboardingGate) {
+        BackHandler { onBack() }
+    }
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -203,15 +207,19 @@ fun AccountRegistrationScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.weight(1f)
             ) {
-                IconButton(
-                    onClick = onBack,
-                    modifier = Modifier.testTag("account_back_btn")
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                        tint = InkPrimary
-                    )
+                if (!isOnboardingGate) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.testTag("account_back_btn")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back",
+                            tint = InkPrimary
+                        )
+                    }
+                } else {
+                    Spacer(modifier = Modifier.width(12.dp))
                 }
                 Box(
                     modifier = Modifier
@@ -263,16 +271,32 @@ fun AccountRegistrationScreen(
                 }
             }
 
-            TextButton(
-                onClick = { showHelpDialog = true },
-                modifier = Modifier.testTag("account_help_btn")
-            ) {
-                Text(
-                    text = "HELP",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = NaviPlum,
-                    fontWeight = FontWeight.Bold
-                )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (isOnboardingGate && onLogout != null) {
+                    TextButton(
+                        onClick = onLogout,
+                        modifier = Modifier.testTag("account_gate_logout_btn")
+                    ) {
+                        Text(
+                            text = "LOGOUT",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = com.example.ui.theme.DangerRed,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                } else {
+                    TextButton(
+                        onClick = { showHelpDialog = true },
+                        modifier = Modifier.testTag("account_help_btn")
+                    ) {
+                        Text(
+                            text = "HELP",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = NaviPlum,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
             }
         }
 
@@ -308,7 +332,11 @@ fun AccountRegistrationScreen(
                     Spacer(modifier = Modifier.width(12.dp))
                     Column {
                         Text(
-                            text = if (isLinked) "Bank Linked • Primary QR Ready" else "Complete Bank Registration",
+                            text = when {
+                                isLinked -> "Bank Linked • Primary QR Ready"
+                                isOnboardingGate -> "Step 1: Link Your Bank Account"
+                                else -> "Complete Bank Registration"
+                            },
                             style = MaterialTheme.typography.titleSmall,
                             color = InkPrimary,
                             fontWeight = FontWeight.Bold,
@@ -316,10 +344,10 @@ fun AccountRegistrationScreen(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = if (isLinked) {
-                                "Share QR or submit payments to earn Coins"
-                            } else {
-                                "Register your bank account & UPI ID"
+                            text = when {
+                                isLinked -> "Share QR or pay via UPI to earn Coins"
+                                isOnboardingGate -> "Link once to pay & earn Coins automatically"
+                                else -> "Register your bank account & UPI ID"
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = Color(0xFF4B4326),

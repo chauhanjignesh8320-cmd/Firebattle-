@@ -316,7 +316,11 @@ class CoinPayViewModel(
             )
                 .onSuccess { result ->
                     _lastShopPaymentResult.value = result
-                    _snackbarEvents.emit("Sent to Admin! Coins will be added once verified.")
+                    if (result.creditedInstantly) {
+                        _snackbarEvents.emit("+${result.rewardCoins} Coins added to your wallet!")
+                    } else {
+                        _snackbarEvents.emit("Sent to Admin! Coins will be added once verified.")
+                    }
                 }
                 .onFailure { err ->
                     _snackbarEvents.emit(err.message ?: "Could not submit request")

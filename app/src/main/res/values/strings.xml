@@ -9,5 +9,5 @@
     <string name="cd_rewards_banner">CoinPay rewards and coins banner</string>
     <string name="cd_qr_code">Personal CoinPay QR code</string>
     <string name="cd_notifications">Notifications</string>
-    <string name="virtual_coins_notice">Add your Bank Account, then submit any Shop Payment or Recharge. Admin verifies &amp; awards Coins (10 Coins = ₹1 on UPI Redeem).</string>
+    <string name="virtual_coins_notice">Link your Bank Account first. Pay via UPI to earn instant Coins (1 Coin per ₹10, 10 Coins = ₹1 on UPI Redeem).</string>
 </resources>
